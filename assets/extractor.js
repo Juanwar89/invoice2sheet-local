@@ -62,6 +62,7 @@
     if (/\bCOP\b|PESOS COLOMBIANOS|\bNIT\b/.test(upper)) return "COP";
     if (/\bEUR\b|€/.test(upper)) return "EUR";
     if (/\bMXN\b|\bRFC\b/.test(upper)) return "MXN";
+    if (/\bCLP\b|\bRUT\b/.test(upper)) return "CLP";
     if (/\bGBP\b|£/.test(upper)) return "GBP";
     if (/\bCAD\b/.test(upper)) return "CAD";
     if (/\bUSD\b|\bEIN\b|US\$|\$/.test(upper)) return "USD";
@@ -106,7 +107,9 @@
 
   function extractTaxId(text) {
     const patterns = [
-      /\b(?:NIT|RUT|RFC|EIN|VAT|TAX\s*ID)\s*[:#-]?\s*([A-Z0-9.-]{6,20})/i
+      /\b(?:NIT|RUT|RFC|EIN|VAT|TAX\s*ID)\s*[:#-]?\s*([A-Z0-9.-]{6,20})/i,
+      /\b([A-Z&Ñ]{3,4}\d{6}[A-Z0-9]{3})\b/i,
+      /\b(\d{1,2}\.\d{3}\.\d{3}-[\dK])\b/i
     ];
     for (let i = 0; i < patterns.length; i += 1) {
       const m = String(text || "").match(patterns[i]);

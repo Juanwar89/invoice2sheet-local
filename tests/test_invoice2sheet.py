@@ -146,6 +146,19 @@ def build_runner_js(pdf_b64: str) -> str:
     document.getElementById("langToggleBtn").click();
     await wait(40);
     check("Lang_toggled_to_es", document.documentElement.lang === "es");
+
+    // 5. Mexican RFC/MXN and Chilean RUT/CLP extraction
+    const mx = window.Invoice2SheetExtractor.parseInvoiceText(
+      "Proveedor Demo SA de CV\\nRFC: XAXX010101000\\nFactura: FAC-101\\nTotal: $1,160.00 MXN",
+      "mx-cfdi.pdf"
+    );
+    check("Mexican_RFC_MXN_extracted", mx.currency === "MXN" && mx.taxId === "XAXX010101000", JSON.stringify(mx));
+
+    const cl = window.Invoice2SheetExtractor.parseInvoiceText(
+      "Servicios Chile SpA\\nRUT: 76.123.456-K\\nFactura: FAC-202\\nTotal: $119.000 CLP",
+      "cl-rut.pdf"
+    );
+    check("Chilean_RUT_CLP_extracted", cl.currency === "CLP" && cl.taxId === "76.123.456-K", JSON.stringify(cl));
   }} catch (err) {{
     report.errors.push("Exception: " + (err && err.stack ? err.stack : String(err)));
   }}
@@ -232,7 +245,7 @@ class Invoice2SheetTestCase(unittest.TestCase):
                 )
                 rep = json.loads(raw)
                 self.assertTrue(rep["ok"], f"Invoice2Sheet E2E errors:\n{json.dumps(rep, indent=2)}")
-                self.assertEqual(len(rep["assertions"]), 10)
+                self.assertEqual(len(rep["assertions"]), 12)
             finally:
                 httpd.shutdown()
                 httpd.server_close()

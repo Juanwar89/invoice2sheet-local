@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pasar Facturas PDF de DIAN (Colombia), CFDI (México) y SII (Chile) a Excel sin Subir Archivos</title>
+  <meta name="description" content="Guía práctica para convertir facturas electrónicas PDF (NIT/IVA Colombia, RFC/MXN México y RUT/CLP Chile) a Excel CSV 100% en tu navegador sin subir documentos contables a servidores.">
+  <link rel="canonical" href="https://juanwar89.github.io/invoice2sheet-local/dian-cfdi-excel.html">
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link rel="stylesheet" href="./assets/styles.css">
+</head>
+<body>
+  <header class="appbar">
+    <div class="appbar-left">
+      <a href="./" class="app-mark" aria-label="Invoice2Sheet">I2S</a>
+      <div class="app-title-group">
+        <strong class="app-title">Invoice2Sheet</strong>
+        <span class="app-sub">Guía técnica: Facturación electrónica LATAM a Excel local</span>
+      </div>
+    </div>
+    <div class="appbar-right">
+      <a href="./" class="btn btn-solid">Abrir Extractor Gratis</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="sheet-panel">
+      <div class="sheet-head">
+        <div class="sheet-meta">
+          <h1>Convertir Facturas PDF (DIAN Colombia, CFDI México y SII Chile) a Excel sin Subir Archivos</h1>
+        </div>
+      </div>
+
+      <div class="notes-section">
+        <div class="notes-list">
+          <div class="note-row">
+            <h2>1. Por qué evitar conversores en la nube con facturas fiscales</h2>
+            <p>Las facturas electrónicas contienen NIT/RFC/RUT, razón social, correos y montos privados de tus clientes. Invoice2Sheet descomprime streams FlateDecode de PDFs digitales directamente en la memoria de tu navegador usando DecompressionStream, sin enviar un solo byte por red.</p>
+          </div>
+
+          <div class="note-row">
+            <h2>2. Formatos tributarios soportados localmente</h2>
+            <p><strong>Colombia (DIAN / COP):</strong> Detecta NIT, separadores de miles con punto ($ 450.000 COP), IVA 19%, prefijos FE/FEV y cuenta con plantilla Pro para columnas de Siigo / Alegra.<br>
+            <strong>México (CFDI / MXN):</strong> Reconoce RFC (12 o 13 caracteres), decimales con punto ($1,160.00 MXN) e IVA.<br>
+            <strong>Chile (SII / CLP):</strong> Reconoce RUT (76.123.456-K), Monto Neto, IVA y Monto Total en pesos chilenos.<br>
+            <strong>EE. UU. y Europa:</strong> EIN/USD y VAT/EUR con decimales por coma.</p>
+          </div>
+
+          <div class="note-row">
+            <h2>3. Paso a paso en menos de 30 segundos</h2>
+            <p>1) Abre <a href="./" class="fb-link">Invoice2Sheet</a> en Chrome, Edge o Firefox.<br>
+            2) Arrastra tus facturas PDF digitales (o pega el texto).<br>
+            3) Revisa o corrige cualquier celda directamente en la tabla.<br>
+            4) Pulsa <strong>Export .CSV</strong> para abrir con tildes correctas (UTF-8 BOM) en Excel o Google Sheets.</p>
+          </div>
+
+          <div class="note-row">
+            <h2>4. Limitación honesta: PDFs escaneados como imagen</h2>
+            <p>Si una factura fue escaneada como foto sin capa de texto digital, ningún lector ligero de navegador puede extraer el texto sin OCR. Para lotes grandes de escaneos o integraciones directas con ERP, puedes solicitar un script en Python desde el portafolio técnico.</p>
+          </div>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <footer class="footer container">
+    <span>Invoice2Sheet v1.2 · Herramienta 100% local</span>
+    <div class="footer-links">
+      <a href="./">Volver al extractor</a>
+      <a href="https://juanwar89.github.io/promptmask/">PromptMask (Privacidad IA)</a>
+      <a href="https://github.com/Juanwar89/invoice2sheet-local" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </div>
+  </footer>
+
+  <script data-goatcounter="https://juanwar89.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>

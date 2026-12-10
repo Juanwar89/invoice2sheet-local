@@ -1,18 +1,21 @@
-# Invoice2Sheet Local — Private PDF & Text Invoice to Excel CSV Extractor
+# Invoice2Sheet — Local PDF & Text Invoice to Excel CSV Converter
 
-**Live App (100% Free, Zero Uploads):** https://juanwar89.github.io/invoice2sheet-local/
+[![Cloud QA & E2E](https://github.com/Juanwar89/invoice2sheet-local/actions/workflows/cloud_workers.yml/badge.svg)](https://github.com/Juanwar89/invoice2sheet-local/actions/workflows/cloud_workers.yml)
 
-Extract structured accounting columns (`Date`, `Invoice #`, `Vendor`, `Tax ID / NIT / EIN / VAT`, `Currency`, `Subtotal`, `Tax / IVA`, `Total`) from **real PDF files (including `FlateDecode` compressed streams)** and invoice text — **100% locally in your browser with zero server uploads**.
+**Live App (Free, Zero Uploads):** https://juanwar89.github.io/invoice2sheet-local/
 
-## Why Local-First?
-- **Zero Financial Data Leakage:** Invoices, client names, and Tax IDs never leave your device. Uses native browser `DecompressionStream('deflate')` to read PDF text streams offline.
-- **Multi-Locale Currency & Number Engine:** Automatically handles US (`$1,242.00 USD`), Colombian (`$ 450.000 COP` + `NIT` + `IVA 19%`), and European (`952,00 EUR` + `VAT`) number formats cleanly.
-- **Excel-Ready Export:** UTF-8 BOM `.csv` opens with proper accents in Microsoft Excel & Google Sheets, plus clean `.json` output and inline cell editing.
-- **Freemium / Pro Ready:** Free forever for up to 5 files/batch & Standard Excel CSV; modular Pro preset architecture ready for Siigo / Alegra (Colombia) & QuickBooks Online templates.
+Extract structured accounting columns (`Date`, `Invoice #`, `Vendor`, `Tax ID / NIT / EIN / VAT`, `Currency`, `Subtotal`, `Tax / IVA`, `Total`) from **digital PDF invoices (including `FlateDecode` compressed streams)** and invoice text — **100% locally in your browser with zero server uploads**.
 
-## Run Automated Tests (including Real Zlib PDF + Headless Chrome E2E)
+## Key Capabilities
+- **Zero Financial Data Leakage:** Invoices, client names, and Tax IDs never leave your computer. Uses native browser `DecompressionStream('deflate')` to read PDF text streams offline.
+- **Multi-Locale Currency & Tax Engine:** Parses US (`$1,242.00 USD` + `EIN`), Colombian (`$ 450.000 COP` + `NIT` + `IVA 19%`), and European (`952,00 EUR` + `VAT`) number formats without rounding corruption.
+- **Excel-Ready Export:** UTF-8 BOM `.csv` opens cleanly in Microsoft Excel and Google Sheets, alongside `.json` export and inline cell editing.
+- **Accounting ERP Presets:** Includes Standard Excel CSV (Free up to 5 files/batch) plus modular Pro presets for **Siigo / Alegra (Colombia)** and **QuickBooks Online**.
+
+## Run Automated E2E Tests (Real Zlib PDF + Headless Chrome)
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-Need a custom batch Python automation for 1,000+ scanned PDFs or ERP integration? Visit https://juanwar89.github.io/
+## Contributing Regional Tax Formats
+Want support for another country's tax format (Mexican `RFC/CFDI`, Chilean `RUT`, Brazilian `CNPJ`, Spanish `NIF`, Indian `GSTIN`)? Open an issue using our 1-click format template or submit a Pull Request with a masked sample in `tests/test_invoice2sheet.py` — Cloud QA runs automatically on every PR.

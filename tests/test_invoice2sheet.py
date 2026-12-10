@@ -20,6 +20,10 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def find_chromium_binary() -> str | None:
+    for cmd in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "msedge"):
+        found = shutil.which(cmd)
+        if found:
+            return found
     candidates = [
         r"C:\Program Files\Google\Chrome\Application\chrome.exe",
         r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
@@ -203,6 +207,8 @@ class Invoice2SheetTestCase(unittest.TestCase):
                         [
                             browser,
                             "--headless=new",
+                            "--no-sandbox",
+                            "--disable-dev-shm-usage",
                             "--disable-gpu",
                             "--no-first-run",
                             f"--user-data-dir={prof}",

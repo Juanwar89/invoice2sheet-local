@@ -159,6 +159,17 @@ def build_runner_js(pdf_b64: str) -> str:
       "cl-rut.pdf"
     );
     check("Chilean_RUT_CLP_extracted", cl.currency === "CLP" && cl.taxId === "76.123.456-K", JSON.stringify(cl));
+
+    // 6. Edge case: ignore "Total items: 12" and "Page total: 500" below real Grand Total
+    const noisy = window.Invoice2SheetExtractor.parseInvoiceText(
+      "Nordic Supply GmbH\\nVAT: DE123456789\\nPage total: 500,00 EUR\\nSubtotal: 1.000,00 EUR\\nVAT 19%: 190,00 EUR\\nGrand Total: 1.190,00 EUR\\nTotal items: 12",
+      "eu-noisy.pdf"
+    );
+    check(
+      "Ignore_total_items_and_page_total_noise",
+      noisy.currency === "EUR" && noisy.subtotal === 1000 && noisy.tax === 190 && noisy.total === 1190,
+      JSON.stringify(noisy)
+    );
   }} catch (err) {{
     report.errors.push("Exception: " + (err && err.stack ? err.stack : String(err)));
   }}
@@ -245,7 +256,7 @@ class Invoice2SheetTestCase(unittest.TestCase):
                 )
                 rep = json.loads(raw)
                 self.assertTrue(rep["ok"], f"Invoice2Sheet E2E errors:\n{json.dumps(rep, indent=2)}")
-                self.assertEqual(len(rep["assertions"]), 12)
+                self.assertEqual(len(rep["assertions"]), 13)
             finally:
                 httpd.shutdown()
                 httpd.server_close()

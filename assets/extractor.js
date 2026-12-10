@@ -182,7 +182,7 @@
     let total = findLabeledAmount(
       lines,
       /\b(grand\s*total|monto\s*total|total\s*(?:a\s*pagar|due|amount|general|factura|usd|cop|eur|mxn|clp)?|amount\s*due|balance\s*due|valor\s*total)\b/i,
-      /\b(sub\s*-?\s*total)\b/i
+      /\b(sub\s*-?\s*total|total\s+(?:items?|units?|qty|quantity|lines?|pages?|art[ií]culos?|productos?|p[aá]ginas?|unidades?)|carried\s+forward|brought\s+forward|page\s+total|saldo\s+anterior)\b/i
     );
 
     if (total === null && subtotal !== null) {

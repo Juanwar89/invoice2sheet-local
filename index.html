@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Invoice2Sheet Local — Free Private PDF Invoice to Excel CSV Extractor (No Upload)</title>
-  <meta name="description" content="Extract invoice dates, invoice numbers, vendors, Tax IDs (NIT/EIN/VAT), subtotals, tax, and totals from PDFs or text into clean Excel CSV 100% locally in your browser. Zero file uploads.">
-  <meta property="og:title" content="Invoice2Sheet Local — Private PDF Invoice to Excel CSV Extractor">
-  <meta property="og:description" content="Convert PDF and text invoices (USD, COP, EUR) to clean Excel CSV without uploading sensitive financial documents to any server.">
+  <title>Invoice2Sheet - Local PDF Invoice to CSV &amp; Excel Converter</title>
+  <meta name="description" content="Convert PDF and text invoices (USD, COP, EUR) into clean Excel CSV spreadsheets locally in your browser. Files never leave your computer.">
+  <meta property="og:title" content="Invoice2Sheet - Local PDF Invoice to Excel CSV">
+  <meta property="og:description" content="Extract dates, invoice numbers, vendors, Tax IDs (NIT/EIN/VAT), taxes, and totals into Excel CSV locally without uploading files.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://juanwar89.github.io/invoice2sheet-local/">
   <link rel="canonical" href="https://juanwar89.github.io/invoice2sheet-local/">
@@ -14,156 +14,147 @@
   <link rel="stylesheet" href="./assets/styles.css">
 </head>
 <body>
-  <div class="shell">
-    <header class="topbar">
-      <div class="brand">
-        <img src="./assets/favicon.svg" alt="Invoice2Sheet Local" width="34" height="34" class="brand-icon">
-        <div>
-          <span class="brand-name">Invoice2Sheet Local</span>
-          <span class="privacy-badge" data-i18n="privacyBadge">100% Browser Local · Zero Server Uploads</span>
+  <!-- Compact Utility Bar (Tool-First, zero bloated hero) -->
+  <header class="appbar">
+    <div class="appbar-left">
+      <span class="app-mark" aria-hidden="true">I2S</span>
+      <div class="app-title-group">
+        <h1 class="app-title">Invoice2Sheet</h1>
+        <span class="app-sub" data-i18n="privacyBadge">Local browser parser · files stay on your PC</span>
+      </div>
+    </div>
+
+    <div class="appbar-right">
+      <button type="button" class="btn btn-subtle" id="loadSampleBtn" data-i18n="loadSampleBtn">Load sample data</button>
+      <select id="exportPresetSelect" class="ctrl-select" aria-label="Export format">
+        <option value="standard" data-i18n="presetStandard">Excel CSV (Standard)</option>
+        <option value="siigo_alegra" data-i18n="presetSiigo">Siigo / Alegra CSV [Pro]</option>
+        <option value="quickbooks" data-i18n="presetQuickBooks">QuickBooks Bill CSV [Pro]</option>
+      </select>
+      <button type="button" class="btn btn-solid" id="downloadCsvBtn" data-i18n="downloadCsvBtn">Export .CSV</button>
+      <button type="button" class="btn btn-subtle" id="downloadJsonBtn" data-i18n="downloadJsonBtn">JSON</button>
+      <span class="v-sep" aria-hidden="true"></span>
+      <button type="button" class="btn btn-subtle" id="openProModalBtn" data-i18n="proBtn">Pro</button>
+      <button type="button" class="btn btn-subtle" id="langToggleBtn">ES</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Compact Intake Strip -->
+    <section class="intake-bar">
+      <div class="drop-strip" id="dropZone">
+        <input type="file" id="fileInput" class="is-hidden" multiple accept=".pdf,.txt,.eml,.csv,.html,application/pdf,text/plain">
+        <div class="drop-copy">
+          <strong data-i18n="dropTitle">Add PDF or text invoices</strong>
+          <span class="drop-hint" data-i18n="dropDesc">Drag files here (.pdf, .txt, .eml) or select from disk.</span>
+        </div>
+        <div class="drop-actions">
+          <span class="quota-tag" id="batchLimitPill">Up to 5 files/batch</span>
+          <button type="button" class="btn btn-dark" id="pickFilesBtn" data-i18n="pickFilesBtn">Choose files</button>
         </div>
       </div>
-      <div class="top-actions">
-        <button type="button" class="btn btn-pro btn-sm" id="openProModalBtn" data-i18n="proBtn">Pro Plan</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="langToggleBtn">ES</button>
-      </div>
-    </header>
 
-    <section class="hero">
-      <h1 data-i18n="heroTitle">Extract PDF &amp; Text Invoices into Clean Excel CSV — 100% Offline in Your Browser</h1>
-      <p class="hero-sub" data-i18n="heroSub">Never upload confidential financial PDFs or Tax IDs to unknown cloud servers. Drop PDFs or paste invoice text (USD, COP, EUR) and export accounting-ready spreadsheets in seconds.</p>
-      <div class="hero-actions">
-        <button type="button" class="btn btn-primary" id="loadSampleBtn" data-i18n="loadSampleBtn">Try 3 Sample Invoices (USD, COP, EUR)</button>
-        <a href="#faq" class="btn btn-secondary" data-i18n="howItWorksBtn">How Privacy Works</a>
+      <details class="paste-drawer">
+        <summary data-i18n="pasteTitle">Paste raw invoice text</summary>
+        <div class="paste-drawer-body">
+          <textarea id="pasteInput" class="paste-area" rows="4" placeholder="Paste invoice text here (separate multiple invoices with ---)"></textarea>
+          <div class="paste-actions">
+            <button type="button" class="btn btn-dark btn-sm" id="parsePasteBtn" data-i18n="parsePasteBtn">Parse text</button>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- Main Spreadsheet Grid -->
+    <section class="sheet-panel">
+      <div class="sheet-head">
+        <div class="sheet-meta">
+          <strong data-i18n="tableTitle">Extracted Ledger</strong>
+          <span class="sheet-hint" data-i18n="tableSub">Click any cell to edit values before exporting.</span>
+        </div>
+        <div class="sheet-head-right">
+          <div class="summary-bar" id="summaryBar"></div>
+          <button type="button" class="btn btn-text btn-sm" id="clearAllBtn" data-i18n="clearAllBtn">Clear</button>
+        </div>
+      </div>
+
+      <div class="sheet-scroll">
+        <table class="sheet-table">
+          <thead>
+            <tr>
+              <th class="col-date" data-i18n="colDate">Date</th>
+              <th class="col-inv" data-i18n="colInvoiceNo">Invoice #</th>
+              <th class="col-vendor" data-i18n="colVendor">Vendor</th>
+              <th class="col-taxid" data-i18n="colTaxId">Tax ID / NIT</th>
+              <th class="col-curr" data-i18n="colCurrency">Curr</th>
+              <th class="col-num" data-i18n="colSubtotal">Subtotal</th>
+              <th class="col-num" data-i18n="colTax">Tax / IVA</th>
+              <th class="col-num" data-i18n="colTotal">Total</th>
+              <th class="col-status" data-i18n="colStatus">Check</th>
+              <th class="col-act"></th>
+            </tr>
+          </thead>
+          <tbody id="resultsTbody"></tbody>
+        </table>
       </div>
     </section>
 
-    <!-- Main Workspace -->
-    <main class="workspace">
-      <section class="input-grid">
-        <!-- Dropzone -->
-        <div class="card drop-card" id="dropZone">
-          <div class="card-head">
-            <h2 data-i18n="dropTitle">1. Drop PDF or Text Invoices</h2>
-            <span class="limit-pill" id="batchLimitPill">Free: up to 5 files/batch</span>
-          </div>
-          <p class="muted" data-i18n="dropDesc">Drag &amp; drop PDF, TXT, EML, or CSV files here. Text extraction happens strictly in your browser memory.</p>
-          <input type="file" id="fileInput" class="is-hidden" multiple accept=".pdf,.txt,.eml,.csv,.html,application/pdf,text/plain">
-          <button type="button" class="btn btn-primary" id="pickFilesBtn" data-i18n="pickFilesBtn">Select PDF / Text Files</button>
+    <!-- Restrained Technical Documentation Strip (Search-friendly, human tone) -->
+    <section class="notes-section" id="faq">
+      <h2 class="notes-heading" data-i18n="faqTitle">Technical Notes</h2>
+      <div class="notes-list">
+        <div class="note-row">
+          <strong data-i18n="faq1Q">Local PDF parsing</strong>
+          <p data-i18n="faq1A">Decompresses FlateDecode PDF text streams in-memory via the browser's standard DecompressionStream API. No document bytes are sent over the network.</p>
         </div>
-
-        <!-- Paste Box -->
-        <div class="card">
-          <div class="card-head">
-            <h2 data-i18n="pasteTitle">Or Paste Invoice / Receipt Text</h2>
-          </div>
-          <textarea id="pasteInput" class="paste-area" rows="5" placeholder="Paste one or more invoices separated by ---"></textarea>
-          <div class="card-foot">
-            <button type="button" class="btn btn-secondary btn-sm" id="parsePasteBtn" data-i18n="parsePasteBtn">Extract From Text</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="clearAllBtn" data-i18n="clearAllBtn">Clear Table</button>
-          </div>
+        <div class="note-row">
+          <strong data-i18n="faq2Q">Number &amp; tax formats</strong>
+          <p data-i18n="faq2A">Handles US ($1,250.50), Colombian ($ 450.000 COP, NIT, IVA), and European (952,00 EUR, VAT) decimal conventions.</p>
         </div>
-      </section>
-
-      <!-- Currency Totals -->
-      <section class="summary-bar" id="summaryBar"></section>
-
-      <!-- Editable Results Table -->
-      <section class="card table-card">
-        <div class="table-toolbar">
-          <div>
-            <h2 data-i18n="tableTitle">2. Review, Edit Inline &amp; Export to Excel</h2>
-            <p class="muted" data-i18n="tableSub">Click any cell to fix a vendor name, date, or total before downloading.</p>
-          </div>
-          <div class="export-controls">
-            <select id="exportPresetSelect" class="select-field" aria-label="Export preset">
-              <option value="standard" data-i18n="presetStandard">Standard Excel CSV (Free)</option>
-              <option value="siigo_alegra" data-i18n="presetSiigo">Siigo / Alegra Colombia (Pro)</option>
-              <option value="quickbooks" data-i18n="presetQuickBooks">QuickBooks Bill CSV (Pro)</option>
-            </select>
-            <button type="button" class="btn btn-primary btn-sm" id="downloadCsvBtn" data-i18n="downloadCsvBtn">Download Excel (.csv)</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="downloadJsonBtn" data-i18n="downloadJsonBtn">JSON</button>
-          </div>
+        <div class="note-row">
+          <strong data-i18n="faq3Q">Scanned image PDFs &amp; custom ERP pipelines</strong>
+          <p data-i18n="faq3A">Image-only scans require OCR. If your team processes hundreds of scanned invoices or needs direct ERP integration, custom Python scripts are available via the developer link below.</p>
         </div>
-
-        <div class="table-scroll">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th data-i18n="colDate">Date</th>
-                <th data-i18n="colInvoiceNo">Invoice #</th>
-                <th data-i18n="colVendor">Vendor</th>
-                <th data-i18n="colTaxId">Tax ID / NIT</th>
-                <th data-i18n="colCurrency">Curr</th>
-                <th data-i18n="colSubtotal">Subtotal</th>
-                <th data-i18n="colTax">Tax / IVA</th>
-                <th data-i18n="colTotal">Total</th>
-                <th data-i18n="colStatus">Match</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody id="resultsTbody"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- SEO Content & FAQ -->
-      <section class="faq-section" id="faq">
-        <h2 data-i18n="faqTitle">Why Freelancers &amp; Bookkeepers Use Local Invoice Extraction</h2>
-        <div class="faq-grid">
-          <article class="faq-card">
-            <h3 data-i18n="faq1Q">Are my PDF invoices uploaded to any server?</h3>
-            <p data-i18n="faq1A">No. Invoice2Sheet Local decompresses and parses PDF text streams directly inside your browser using native Web Streams. Disconnect your Wi-Fi and it still works.</p>
-          </article>
-          <article class="faq-card">
-            <h3 data-i18n="faq2Q">Does it handle US, Colombian (COP/NIT), and European formats?</h3>
-            <p data-i18n="faq2A">Yes. It automatically distinguishes US decimals ($1,250.50), Colombian thousands ($ 450.000 COP + NIT/IVA), and European decimals (952,00 EUR + VAT).</p>
-          </article>
-          <article class="faq-card">
-            <h3 data-i18n="faq3Q">Need custom Python automation for 1,000+ scanned PDFs?</h3>
-            <p data-i18n="faq3A">For scanned image PDFs (OCR) or automated daily ERP syncs, you can request a custom Python pipeline directly on the developer portfolio below.</p>
-          </article>
-        </div>
-      </section>
-    </main>
-
-    <footer class="footer">
-      <span>Invoice2Sheet Local · 100% Client-Side</span>
-      <div class="footer-links">
-        <a href="https://juanwar89.github.io/" target="_blank" rel="noopener noreferrer" data-i18n="hireLink">Need Custom Automation? Hire Me</a>
-        <a href="https://github.com/Juanwar89/invoice2sheet-local" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://ko-fi.com/juanwar89" target="_blank" rel="noopener noreferrer" data-i18n="supportLink">Support</a>
       </div>
-    </footer>
-  </div>
+    </section>
+  </main>
 
-  <!-- Pro / Subscription Upgrade Modal (Polar.sh ready) -->
+  <footer class="footer container">
+    <span>Invoice2Sheet v1.1 · Client-side utility</span>
+    <div class="footer-links">
+      <a href="https://juanwar89.github.io/" target="_blank" rel="noopener noreferrer" data-i18n="hireLink">Custom Python / ERP scripts</a>
+      <a href="https://github.com/Juanwar89/invoice2sheet-local" target="_blank" rel="noopener noreferrer">Source (GitHub)</a>
+      <a href="https://ko-fi.com/juanwar89" target="_blank" rel="noopener noreferrer" data-i18n="supportLink">Ko-fi</a>
+    </div>
+  </footer>
+
+  <!-- Pro / License Modal -->
   <div class="modal-backdrop is-hidden" id="proModal">
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="proModalTitle">
       <div class="modal-head">
-        <h2 id="proModalTitle" data-i18n="proModalTitle">Invoice2Sheet Pro — Built for Heavy Accounting</h2>
+        <h2 id="proModalTitle" data-i18n="proModalTitle">Invoice2Sheet Pro</h2>
         <button type="button" class="close-btn" id="closeProModalBtn" aria-label="Close">×</button>
       </div>
       <div class="modal-body">
-        <p class="muted" data-i18n="proModalDesc">The free tool handles up to 5 files/batch &amp; Standard Excel CSV forever. Pro unlocks heavy workflow presets:</p>
+        <p class="modal-p" data-i18n="proModalDesc">Standard CSV export (up to 5 files per batch) is free. Pro unlocks:</p>
         <ul class="pro-list">
-          <li data-i18n="proFeat1">Unlimited PDF/text batch processing in one drop</li>
-          <li data-i18n="proFeat2">Direct Siigo / Alegra (Colombia) &amp; QuickBooks Online CSV presets</li>
-          <li data-i18n="proFeat3">100% local privacy — license key validated locally</li>
+          <li data-i18n="proFeat1">Unlimited PDF/text batch drops</li>
+          <li data-i18n="proFeat2">Siigo / Alegra (Colombia) and QuickBooks Online column mappings</li>
+          <li data-i18n="proFeat3">Offline license validation (no account login required)</li>
         </ul>
 
         <div class="license-box">
-          <label class="mini-lbl" for="proKeyInput" data-i18n="proKeyLabel">Have an Early-Access / Polar License Key?</label>
+          <label class="mini-lbl" for="proKeyInput" data-i18n="proKeyLabel">License key</label>
           <div class="license-row">
             <input type="text" id="proKeyInput" class="text-input" placeholder="I2S-PRO-XXXX-XXXX">
-            <button type="button" class="btn btn-primary btn-sm" id="activateProBtn" data-i18n="activateBtn">Activate</button>
+            <button type="button" class="btn btn-dark btn-sm" id="activateProBtn" data-i18n="activateBtn">Unlock</button>
           </div>
           <div class="license-status" id="proStatusText"></div>
         </div>
       </div>
       <div class="modal-foot">
-        <a href="https://juanwar89.github.io/" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" data-i18n="requestCustomBtn">Request Custom ERP Script ($50+)</a>
-        <a href="https://ko-fi.com/juanwar89" target="_blank" rel="noopener noreferrer" class="btn btn-pro btn-sm" id="proCheckoutLink" data-i18n="earlyAccessBtn">Early Access ($9/mo)</a>
+        <a href="https://juanwar89.github.io/" target="_blank" rel="noopener noreferrer" class="btn btn-subtle btn-sm" data-i18n="requestCustomBtn">Custom script inquiry</a>
+        <a href="https://ko-fi.com/juanwar89" target="_blank" rel="noopener noreferrer" class="btn btn-solid btn-sm" id="proCheckoutLink" data-i18n="earlyAccessBtn">Get Pro key ($9)</a>
       </div>
     </div>
   </div>

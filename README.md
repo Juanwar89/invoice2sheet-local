@@ -4,11 +4,11 @@
 
 **Live App (Free, Zero Uploads):** https://juanwar89.github.io/invoice2sheet-local/
 
-Extract structured accounting columns (`Date`, `Invoice #`, `Vendor`, `Tax ID / NIT / EIN / VAT`, `Currency`, `Subtotal`, `Tax / IVA`, `Total`) from **digital PDF invoices (including `FlateDecode` compressed streams)** and invoice text — **100% locally in your browser with zero server uploads**.
+Extract structured accounting columns (`Date`, `Invoice #`, `Vendor`, `Tax ID / NIT / RFC / RUT / EIN / VAT`, `Currency`, `Subtotal`, `Tax / IVA`, `Total`) from **digital PDF invoices (including `FlateDecode` compressed streams)** and invoice text — **100% locally in your browser with zero server uploads**.
 
 ## Key Capabilities
 - **Zero Financial Data Leakage:** Invoices, client names, and Tax IDs never leave your computer. Uses native browser `DecompressionStream('deflate')` to read PDF text streams offline.
-- **Multi-Locale Currency & Tax Engine:** Parses US (`$1,242.00 USD` + `EIN`), Colombian (`$ 450.000 COP` + `NIT` + `IVA 19%`), and European (`952,00 EUR` + `VAT`) number formats without rounding corruption.
+- **Multi-Locale Currency & Tax Engine:** Parses **US** (`$1,242.00 USD`, `EIN`), **Colombia** (`$ 450.000 COP`, `NIT`, `IVA 19%`), **Mexico** (`$1,160.00 MXN`, `RFC`), **Chile** (`$119.000 CLP`, `RUT`), and **Europe** (`952,00 EUR`, `VAT`) formats without rounding corruption.
 - **Excel-Ready Export:** UTF-8 BOM `.csv` opens cleanly in Microsoft Excel and Google Sheets, alongside `.json` export and inline cell editing.
 - **Accounting ERP Presets:** Includes Standard Excel CSV (Free up to 5 files/batch) plus modular Pro presets for **Siigo / Alegra (Colombia)** and **QuickBooks Online**.
 

@@ -38,7 +38,7 @@
         "Decompresses FlateDecode PDF text streams in-memory via the browser's standard DecompressionStream API. No document bytes are sent over the network.",
       faq2Q: "Number & tax formats",
       faq2A:
-        "Handles US ($1,250.50), Colombian ($ 450.000 COP, NIT, IVA), and European (952,00 EUR, VAT) decimal conventions.",
+        "Handles US ($1,250.50, EIN), Colombia ($ 450.000 COP, NIT, IVA), Mexico ($1,160.00 MXN, RFC), Chile ($119.000 CLP, RUT), and European (952,00 EUR, VAT) formats.",
       faq3Q: "Scanned image PDFs & custom ERP pipelines",
       faq3A:
         "Image-only scans require OCR. If your team processes hundreds of scanned invoices or needs direct ERP integration, custom Python scripts are available via the developer link below.",
@@ -92,7 +92,7 @@
         "Descomprime streams FlateDecode en memoria usando DecompressionStream del navegador. Ningún archivo viaja por red.",
       faq2Q: "Formatos numéricos y tributarios",
       faq2A:
-        "Soporta miles colombianos ($ 450.000 COP, NIT, IVA), decimales de EE. UU. ($1,250.50) y formato europeo (952,00 EUR, VAT).",
+        "Soporta Colombia ($ 450.000 COP, NIT, IVA), México ($1,160.00 MXN, RFC/CFDI), Chile ($119.000 CLP, RUT), EE. UU. ($1,250.50, EIN) y Europa (952,00 EUR, VAT).",
       faq3Q: "PDFs escaneados como imagen e integración ERP",
       faq3A:
         "Los escaneos en imagen requieren OCR. Si manejas cientos de facturas escaneadas o conexión directa con tu ERP, solicita un script Python a medida abajo.",

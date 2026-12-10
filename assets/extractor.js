@@ -150,7 +150,7 @@
       const line = lines[i];
       if (!labelRegex.test(line)) continue;
       if (excludeRegex && excludeRegex.test(line)) continue;
-      const numMatches = line.match(/(?:US\$|\$|€|£|COP|USD|EUR|MXN)?\s*\d[\d.,]{1,16}/g);
+      const numMatches = line.match(/(?:US\$|\$|€|£|COP|USD|EUR|MXN|CLP)?\s*\d[\d.,]{1,16}/g);
       if (numMatches && numMatches.length > 0) {
         const val = parseLocalizedAmount(numMatches[numMatches.length - 1]);
         if (val !== null) return val;
@@ -171,7 +171,7 @@
 
     let subtotal = findLabeledAmount(
       lines,
-      /\b(sub\s*-?\s*total|base\s+gravable|net\s+amount|valor\s+bruto)\b/i,
+      /\b(sub\s*-?\s*total|base\s+gravable|net\s+amount|monto\s+neto|valor\s+bruto)\b/i,
       null
     );
     let tax = findLabeledAmount(
@@ -181,7 +181,7 @@
     );
     let total = findLabeledAmount(
       lines,
-      /\b(grand\s*total|total\s*(?:a\s*pagar|due|amount|general|factura|usd|cop|eur)?|amount\s*due|balance\s*due|valor\s*total)\b/i,
+      /\b(grand\s*total|monto\s*total|total\s*(?:a\s*pagar|due|amount|general|factura|usd|cop|eur|mxn|clp)?|amount\s*due|balance\s*due|valor\s*total)\b/i,
       /\b(sub\s*-?\s*total)\b/i
     );
 
@@ -193,7 +193,7 @@
     }
     if (total === null) {
       // Fallback: largest monetary amount detected in text
-      const allMoney = text.match(/(?:\$|€|£|COP|USD|EUR)\s*\d[\d.,]{1,16}/g) || [];
+      const allMoney = text.match(/(?:\$|€|£|COP|USD|EUR|MXN|CLP)\s*\d[\d.,]{1,16}/g) || [];
       const nums = allMoney.map(parseLocalizedAmount).filter((v) => v !== null);
       if (nums.length > 0) {
         total = Math.max.apply(null, nums);

@@ -1,0 +1,23 @@
+name: Report Invoice Format or Feedback
+description: Tell us if an invoice format parsed wrong or suggest an accounting feature (please remove private names/numbers).
+title: "[Feedback] "
+labels: ["user-feedback"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What would you like to share?
+      options:
+        - Invoice format / currency didn't parse accurately
+        - Feature or ERP preset request (Siigo, Alegra, QuickBooks, Xero, etc.)
+        - Bug report
+        - General comment
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details (anonymize any private names or tax IDs)
+      placeholder: "Example: Colombian invoice with 'Total a Pagar: $ 1.230.000' missed the total..."
+    validations:
+      required: true

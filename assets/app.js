@@ -55,7 +55,10 @@
       earlyAccessBtn: "Get Pro key ($9)",
       emptyTable: "No rows yet. Drop PDF/text invoices above or click 'Load sample data'.",
       proRequiredToast: "ERP presets require a Pro key (Standard Excel CSV is free).",
-      batchCappedToast: "Free mode processes 5 files per drop. Unlock Pro for unlimited batches."
+      batchCappedToast: "Free mode processes 5 files per drop. Unlock Pro for unlimited batches.",
+      feedbackPrompt: "Useful for your workflow?",
+      starCta: "★ Star on GitHub",
+      reportFormatCta: "Report unparsed invoice format / Feedback"
     },
     es: {
       privacyBadge: "Procesado local · tus archivos no salen del PC",
@@ -106,7 +109,10 @@
       earlyAccessBtn: "Obtener llave Pro ($9)",
       emptyTable: "Sin filas aún. Arrastra facturas PDF/texto arriba o pulsa 'Cargar datos de prueba'.",
       proRequiredToast: "Las plantillas ERP requieren llave Pro (Excel CSV estándar es gratis).",
-      batchCappedToast: "El modo gratis procesa 5 archivos por lote. Pro habilita lotes ilimitados."
+      batchCappedToast: "El modo gratis procesa 5 archivos por lote. Pro habilita lotes ilimitados.",
+      feedbackPrompt: "¿Te sirvió la extracción?",
+      starCta: "★ Dar estrella en GitHub",
+      reportFormatCta: "Reportar formato de factura / Dejar comentario"
     }
   };
 
@@ -233,6 +239,10 @@
     renderSummary();
     const tbody = byId("resultsTbody");
     clearEl(tbody);
+    const fbStrip = byId("postValueStrip");
+    if (fbStrip) {
+      fbStrip.classList.toggle("is-hidden", state.rows.length === 0);
+    }
 
     if (state.rows.length === 0) {
       const trNode = el("tr", {}, [

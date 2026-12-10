@@ -435,6 +435,34 @@ a {
   color: #b91c1c;
 }
 
+.feedback-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  background: #fafbfc;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--ink-secondary);
+}
+
+.feedback-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.fb-link {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.fb-link:hover {
+  text-decoration: underline;
+}
+
 /* Restrained Technical Notes */
 .notes-section {
   border-top: 1px solid var(--border);

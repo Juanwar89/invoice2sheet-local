@@ -103,9 +103,12 @@ def build_runner_js(pdf_b64: str) -> str:
       JSON.stringify(parsedPdf)
     );
 
-    // 2. Test 3 sample invoices UI button (USD, COP Colombian NIT/IVA, EUR)
+    // 2. Test 3 sample invoices UI button (USD, COP Colombian NIT/IVA, EUR) + post-value strip
+    const pvBefore = document.getElementById("postValueStrip").classList.contains("is-hidden");
     document.getElementById("loadSampleBtn").click();
     await wait(60);
+    const pvAfter = !document.getElementById("postValueStrip").classList.contains("is-hidden");
+    check("Post_value_star_feedback_strip_triggers_only_after_extraction", pvBefore && pvAfter);
     const rows = window.Invoice2SheetApp.getRows();
     check("Three_sample_invoices_loaded", rows.length === 3, "rows=" + rows.length);
     check(
@@ -223,7 +226,7 @@ class Invoice2SheetTestCase(unittest.TestCase):
                 )
                 rep = json.loads(raw)
                 self.assertTrue(rep["ok"], f"Invoice2Sheet E2E errors:\n{json.dumps(rep, indent=2)}")
-                self.assertEqual(len(rep["assertions"]), 9)
+                self.assertEqual(len(rep["assertions"]), 10)
             finally:
                 httpd.shutdown()
                 httpd.server_close()

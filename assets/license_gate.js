@@ -11,8 +11,8 @@
   const PRO_CONFIG = {
     freeMaxBatchFiles: 5,
     monthlyPriceUsd: 9,
-    polarCheckoutUrl: "",
-    supportUrl: "https://ko-fi.com/juanwar89",
+    polarCheckoutUrl: "https://ko-fi.com/s/c49de87fb8",
+    supportUrl: "https://ko-fi.com/s/c49de87fb8",
     customHireUrl: "https://juanwar89.github.io/"
   };
 

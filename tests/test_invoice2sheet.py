@@ -136,8 +136,8 @@ def build_runner_js(pdf_b64: str) -> str:
     check("Standard_CSV_valid", stdCsv.includes("FE-8841") && stdCsv.includes("1242") && stdCsv.includes("952"));
 
     check("Pro_locked_by_default", window.Invoice2SheetGate.isProUnlocked() === false);
-    const badAct = window.Invoice2SheetGate.activateLocalLicenseKey("INVALID");
-    const goodAct = window.Invoice2SheetGate.activateLocalLicenseKey("I2S-PRO-AB12-CD34");
+    const badAct = window.Invoice2SheetGate.activateLocalLicenseKey("I2S-PRO-AB12-CD34");
+    const goodAct = window.Invoice2SheetGate.activateLocalLicenseKey("I2S-PRO-TEST-01HK");
     check("Pro_license_gate_works", badAct.ok === false && goodAct.ok === true && window.Invoice2SheetGate.isProUnlocked() === true);
     const siigoCsv = window.Invoice2SheetExtractor.buildCsv(rows, "siigo_alegra");
     check("Siigo_CSV_preset_valid", siigoCsv.includes("NIT / Tax ID") && siigoCsv.includes("901.442.810-3"));

@@ -219,6 +219,41 @@
         ])
       );
     });
+
+    let lifetimeInvoices = 0;
+    try {
+      lifetimeInvoices = parseInt(global.localStorage.getItem("i2s_lifetime_invoices") || "0", 10) || 0;
+    } catch (_err) {
+      lifetimeInvoices = 0;
+    }
+    const prevRows = state.lastRowCount || 0;
+    if (state.rows.length > prevRows) {
+      lifetimeInvoices += (state.rows.length - prevRows);
+      try {
+        global.localStorage.setItem("i2s_lifetime_invoices", String(lifetimeInvoices));
+      } catch (_err) {
+        // Ignore private mode errors
+      }
+    }
+    state.lastRowCount = state.rows.length;
+
+    const minsSaved = Math.max(1, Math.round(state.rows.length * 3.5));
+    bar.appendChild(
+      el("div", { className: "sum-chip sum-chip-win" }, [
+        state.lang === "es"
+          ? "⚡ ~" + minsSaved + " min ahorrados · Total PC: " + Math.max(lifetimeInvoices, state.rows.length)
+          : "⚡ ~" + minsSaved + " min typing saved · PC total: " + Math.max(lifetimeInvoices, state.rows.length)
+      ])
+    );
+
+    const inlineProBtn = byId("inlineProUpgradeBtn");
+    if (inlineProBtn) {
+      inlineProBtn.classList.toggle("is-hidden", Gate.isProUnlocked());
+      inlineProBtn.textContent =
+        state.lang === "es"
+          ? "¿20+ facturas o plantillas Siigo / Alegra / QuickBooks? Desbloquea Pro ($9) →"
+          : "Have 20+ PDFs or use Siigo / Alegra / QuickBooks? Unlock Pro ($9) →";
+    }
   }
 
   function makeCellInput(row, field, isNumber) {
@@ -293,8 +328,19 @@
 
     const maxAllowed = Gate.isProUnlocked() ? files.length : Gate.PRO_CONFIG.freeMaxBatchFiles;
     const toProcess = files.slice(0, maxAllowed);
+    const upsellBanner = byId("batchUpsellBanner");
+    const upsellText = byId("batchUpsellText");
     if (files.length > maxAllowed) {
       showToast(tr("batchCappedToast"));
+      if (upsellBanner && upsellText) {
+        upsellBanner.classList.remove("is-hidden");
+        upsellText.textContent =
+          state.lang === "es"
+            ? "Procesadas 5 de " + files.length + " facturas (límite gratis). Desbloquea lotes ilimitados + Siigo/QuickBooks para procesar las " + (files.length - 5) + " restantes al instante."
+            : "Extracted 5 of " + files.length + " files (Free batch limit). Unlock Unlimited Batches + Siigo/QuickBooks to parse the remaining " + (files.length - 5) + " instantly.";
+      }
+    } else if (upsellBanner) {
+      upsellBanner.classList.add("is-hidden");
     }
 
     let added = 0;
@@ -429,10 +475,13 @@
     });
 
     // Pro Modal
-    byId("openProModalBtn").addEventListener("click", () => {
+    const openPro = () => {
       updateProIndicators();
       byId("proModal").classList.remove("is-hidden");
-    });
+    };
+    byId("openProModalBtn").addEventListener("click", openPro);
+    if (byId("inlineProUpgradeBtn")) byId("inlineProUpgradeBtn").addEventListener("click", openPro);
+    if (byId("batchUpsellBtn")) byId("batchUpsellBtn").addEventListener("click", openPro);
     byId("closeProModalBtn").addEventListener("click", () => {
       byId("proModal").classList.add("is-hidden");
     });

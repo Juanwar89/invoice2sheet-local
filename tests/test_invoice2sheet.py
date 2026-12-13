@@ -183,6 +183,91 @@ def build_runner_js(pdf_b64: str) -> str:
 """
 
 
+def build_keyboard_runner_js() -> str:
+    return r"""
+window.addEventListener("DOMContentLoaded", async () => {
+  const report = { assertions: [], errors: [] };
+  const check = (name, ok) => {
+    report.assertions.push({ name, ok: Boolean(ok) });
+    if (!ok) report.errors.push(name);
+  };
+  const key = (target, name, modifiers) => {
+    const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...modifiers });
+    target.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  const input = document.getElementById("pasteInput");
+  const clear = document.getElementById("clearAllBtn");
+  const rows = window.Invoice2SheetApp.getRows;
+  const first = 'Vendor: Alder, "Café" <b>Lab</b>\nInvoice Number: INV-701\nTotal Due: $12.50 USD';
+  const second = "Vendor: Harbor Supplies\nInvoice Number: INV-702\nTotal Due: $8.25 USD";
+  const blobs = [];
+  const filenames = [];
+  const createUrl = URL.createObjectURL;
+  const anchorClick = HTMLAnchorElement.prototype.click;
+  URL.createObjectURL = (blob) => {
+    blobs.push(blob);
+    return createUrl.call(URL, blob);
+  };
+  HTMLAnchorElement.prototype.click = function () { filenames.push(this.download); };
+
+  try {
+    check("Empty export leaves browser default alone",
+      !key(document.body, "E", { ctrlKey: true, shiftKey: true }) && filenames.length === 0);
+    input.closest("details").open = true;
+    input.focus();
+    input.value = first + "\n---\n" + second;
+    key(document.getElementById("loadSampleBtn"), "Enter", { ctrlKey: true });
+    key(input, "Enter", {});
+    key(input, "Enter", { ctrlKey: true, isComposing: true });
+    check("Ordinary Enter, outside target and IME leave text unparsed",
+      rows().length === 0 && input.value.includes("INV-702"));
+    const parsed = key(input, "Enter", { ctrlKey: true });
+    check("Control Enter parses two invoices inside the paste field",
+      parsed && rows().map((row) => row.invoiceNo).join() === "INV-701,INV-702");
+    check("Parsing clears the field and keeps focus", input.value === "" && document.activeElement === input);
+    check("Vendor markup stays plain text",
+      rows()[0]?.vendor === 'Alder, "Café" <b>Lab</b>' && !document.querySelector("#resultsTbody b"));
+    check("Invoice totals are unchanged", rows()[0]?.total === 12.5 && rows()[1]?.total === 8.25);
+
+    key(input, "E", { ctrlKey: true });
+    check("Export requires Shift", filenames.length === 0);
+    const exported = key(input, "E", { ctrlKey: true, shiftKey: true });
+    const csv = await blobs[0]?.text();
+    check("Control Shift E requests one standard CSV",
+      exported && filenames.length === 1 && /^invoices-standard-\d{4}-\d{2}-\d{2}\.csv$/.test(filenames[0]));
+    check("The CSV contains both invoices with escaped literal vendor text",
+      csv?.includes('"INV-701","Alder, ""Café"" <b>Lab</b>"') && csv.includes('"INV-702"'));
+    const vendorCell = document.querySelector("#resultsTbody tr td:nth-child(3) input");
+    vendorCell.focus();
+    vendorCell.value = "Alder Studio, revised";
+    key(vendorCell, "E", { ctrlKey: true, shiftKey: true });
+    check("Keyboard export includes the active cell edit without moving focus",
+      document.activeElement === vendorCell && (await blobs[1]?.text())?.includes('"Alder Studio, revised"'));
+    clear.click();
+    input.value = second;
+    check("Meta Enter parses inside the paste field",
+      key(input, "Enter", { metaKey: true }) && rows().length === 1 && rows()[0].invoiceNo === "INV-702");
+    const exportedMeta = key(document.body, "E", { metaKey: true, shiftKey: true });
+    key(document.body, "E", { metaKey: true, shiftKey: true, repeat: true });
+    check("Meta Shift E exports exactly once outside the paste field",
+      exportedMeta && filenames.length === 3 && (await blobs[2]?.text())?.includes('"INV-702"'));
+  } catch (err) {
+    report.errors.push(String(err));
+  } finally {
+    URL.createObjectURL = createUrl;
+    HTMLAnchorElement.prototype.click = anchorClick;
+  }
+  report.ok = report.errors.length === 0;
+  const pre = document.createElement("pre");
+  pre.id = "i2sReport";
+  pre.textContent = JSON.stringify(report);
+  document.body.appendChild(pre);
+});
+"""
+
+
 class Invoice2SheetTestCase(unittest.TestCase):
     def test_security_and_i18n_parity(self) -> None:
         html = (ROOT / "index.html").read_text(encoding="utf-8")
@@ -204,16 +289,15 @@ class Invoice2SheetTestCase(unittest.TestCase):
         es_keys = set(re.findall(r"^\s*([A-Za-z0-9_]+)\s*:", es_block.group(1), re.M))
         self.assertEqual(en_keys, es_keys)
 
-    def test_real_flatedecode_pdf_and_ui_in_headless_chrome(self) -> None:
+    def run_browser_e2e(self, runner_js: str) -> dict:
         browser = find_chromium_binary()
         if not browser:
             self.skipTest("Chrome/Edge not installed")
 
-        pdf_b64 = make_compressed_sample_pdf_b64()
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             shutil.copytree(ROOT / "assets", work / "assets")
-            (work / "_runner.js").write_text(build_runner_js(pdf_b64), encoding="utf-8")
+            (work / "_runner.js").write_text(runner_js, encoding="utf-8")
             idx = (ROOT / "index.html").read_text(encoding="utf-8")
             (work / "index_e2e.html").write_text(
                 idx.replace("</body>", '  <script src="./_runner.js"></script>\n</body>'),
@@ -234,6 +318,11 @@ class Invoice2SheetTestCase(unittest.TestCase):
                             "--no-sandbox",
                             "--disable-dev-shm-usage",
                             "--disable-gpu",
+                            "--disable-background-networking",
+                            "--disable-component-update",
+                            "--proxy-server=http://127.0.0.1:1",
+                            "--proxy-bypass-list=127.0.0.1",
+                            "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
                             "--no-first-run",
                             f"--user-data-dir={prof}",
                             "--virtual-time-budget=8000",
@@ -254,12 +343,20 @@ class Invoice2SheetTestCase(unittest.TestCase):
                     .replace("&lt;", "<")
                     .replace("&gt;", ">")
                 )
-                rep = json.loads(raw)
-                self.assertTrue(rep["ok"], f"Invoice2Sheet E2E errors:\n{json.dumps(rep, indent=2)}")
-                self.assertEqual(len(rep["assertions"]), 13)
+                return json.loads(raw)
             finally:
                 httpd.shutdown()
                 httpd.server_close()
+
+    def test_real_flatedecode_pdf_and_ui_in_headless_chrome(self) -> None:
+        rep = self.run_browser_e2e(build_runner_js(make_compressed_sample_pdf_b64()))
+        self.assertTrue(rep["ok"], f"Invoice2Sheet E2E errors:\n{json.dumps(rep, indent=2)}")
+        self.assertEqual(len(rep["assertions"]), 13)
+
+    def test_keyboard_shortcuts_in_headless_chrome(self) -> None:
+        rep = self.run_browser_e2e(build_keyboard_runner_js())
+        self.assertTrue(rep["ok"], f"Invoice2Sheet keyboard E2E errors:\n{json.dumps(rep, indent=2)}")
+        self.assertEqual(len(rep["assertions"]), 12)
 
 
 if __name__ == "__main__":

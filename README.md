@@ -15,6 +15,14 @@ Extract structured accounting columns (`Date`, `Invoice #`, `Vendor`, `Tax ID / 
 In the raw text field, press **Ctrl+Enter** (**Cmd+Enter** on macOS) to parse the pasted invoices.
 With rows loaded, press **Ctrl+Shift+E** (**Cmd+Shift+E** on macOS) to download the standard Excel CSV.
 
+## Use as an AI Agent Skill (`SKILL.md` + Zero-Dep Python CLI)
+Compatible with Claude Code, Cursor, Codex, Antigravity, and Agensi via [SKILL.md](SKILL.md):
+```bash
+python scripts/extract_invoices.py invoice.pdf --format csv --preset standard --out ledger.csv
+python scripts/extract_invoices.py invoice.pdf --format json
+python scripts/extract_invoices.py invoice.pdf --format markdown
+```
+
 ## Run Automated E2E Tests (Real Zlib PDF + Headless Chrome)
 ```bash
 python -m unittest discover -s tests -v

@@ -10,6 +10,7 @@ import re
 import shutil
 import socketserver
 import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -357,6 +358,50 @@ class Invoice2SheetTestCase(unittest.TestCase):
         rep = self.run_browser_e2e(build_keyboard_runner_js())
         self.assertTrue(rep["ok"], f"Invoice2Sheet keyboard E2E errors:\n{json.dumps(rep, indent=2)}")
         self.assertEqual(len(rep["assertions"]), 12)
+
+    def test_agent_skill_cli_extracts_real_pdf_and_formats(self) -> None:
+        skill_md = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("name: invoice2sheet-local", skill_md)
+        cli = ROOT / "scripts" / "extract_invoices.py"
+        self.assertTrue(cli.is_file())
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pdf_path = Path(tmp) / "sample_inv.pdf"
+            pdf_path.write_bytes(base64.b64decode(make_compressed_sample_pdf_b64()))
+
+            res_json = subprocess.run(
+                [sys.executable, str(cli), str(pdf_path), "--format", "json"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=True,
+            )
+            data = json.loads(res_json.stdout)
+            self.assertEqual(data["count"], 1)
+            inv = data["invoices"][0]
+            self.assertEqual(inv["currency"], "USD")
+            self.assertEqual(inv["invoice_no"], "INV-7742")
+            self.assertAlmostEqual(inv["total"], 1080.0, places=2)
+
+            res_md = subprocess.run(
+                [sys.executable, str(cli), str(pdf_path), "--format", "markdown"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=True,
+            )
+            self.assertIn("INV-7742", res_md.stdout)
+            self.assertIn("https://juanwar89.github.io/invoice2sheet-local/", res_md.stdout)
+
+            out_csv = Path(tmp) / "out.csv"
+            subprocess.run(
+                [sys.executable, str(cli), str(pdf_path), "--format", "csv", "--preset", "siigo_alegra", "--out", str(out_csv)],
+                check=True,
+            )
+            csv_txt = out_csv.read_text(encoding="utf-8")
+            self.assertTrue(csv_txt.startswith("\ufeff"))
+            self.assertIn("NIT / Tax ID", csv_txt)
+            self.assertIn("1080.0", csv_txt)
 
 
 if __name__ == "__main__":

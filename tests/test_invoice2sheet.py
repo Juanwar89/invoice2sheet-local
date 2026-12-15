@@ -161,7 +161,36 @@ def build_runner_js(pdf_b64: str) -> str:
     );
     check("Chilean_RUT_CLP_extracted", cl.currency === "CLP" && cl.taxId === "76.123.456-K", JSON.stringify(cl));
 
-    // 6. Edge case: ignore "Total items: 12" and "Page total: 500" below real Grand Total
+    // 6. Peruvian and Spanish invoices with synthetic tax IDs
+    const pe = window.Invoice2SheetExtractor.parseInvoiceText(
+      "RUC: 20512345678\\nServicios Demo SAC\\nSubtotal: S/ 1,000.00\\nIGV 18%: S/ 180.00\\nTotal: S/ 1,180.00",
+      "pe-ruc.pdf"
+    );
+    const pen = window.Invoice2SheetExtractor.parseInvoiceText("RUC: 10123456789\\nIGV 18%\\nTotal: PEN 9");
+    const soles = window.Invoice2SheetExtractor.parseInvoiceText("Total: S/. 123.45");
+    check(
+      "Peruvian_RUC_PEN_IGV_extracted",
+      pe.currency === "PEN" && pe.taxId === "20512345678" && pe.vendor === "Servicios Demo SAC" &&
+        pe.subtotal === 1000 && pe.tax === 180 && pe.total === 1180 &&
+        pen.currency === "PEN" && pen.taxId === "10123456789" && pen.tax === 0 && pen.total === 9 &&
+        soles.currency === "PEN" && soles.total === 123.45,
+      JSON.stringify([pe, pen, soles])
+    );
+
+    const es = window.Invoice2SheetExtractor.parseInvoiceText(
+      "CIF: B12345678\\nEmpresa Demo SL\\nSubtotal: 1.000,00 EUR\\nIVA 21%: 210,00 EUR\\nTotal: 1.210,00 EUR",
+      "es-cif.pdf"
+    );
+    const nif = window.Invoice2SheetExtractor.parseInvoiceText("NIF: 12345678Z\\nTotal: 121,00");
+    check(
+      "Spanish_CIF_NIF_EUR_extracted",
+      es.currency === "EUR" && es.taxId === "B12345678" && es.vendor === "Empresa Demo SL" &&
+        es.subtotal === 1000 && es.tax === 210 && es.total === 1210 &&
+        nif.currency === "EUR" && nif.taxId === "12345678Z",
+      JSON.stringify([es, nif])
+    );
+
+    // 7. Edge case: ignore "Total items: 12" and "Page total: 500" below real Grand Total
     const noisy = window.Invoice2SheetExtractor.parseInvoiceText(
       "Nordic Supply GmbH\\nVAT: DE123456789\\nPage total: 500,00 EUR\\nSubtotal: 1.000,00 EUR\\nVAT 19%: 190,00 EUR\\nGrand Total: 1.190,00 EUR\\nTotal items: 12",
       "eu-noisy.pdf"
@@ -352,7 +381,7 @@ class Invoice2SheetTestCase(unittest.TestCase):
     def test_real_flatedecode_pdf_and_ui_in_headless_chrome(self) -> None:
         rep = self.run_browser_e2e(build_runner_js(make_compressed_sample_pdf_b64()))
         self.assertTrue(rep["ok"], f"Invoice2Sheet E2E errors:\n{json.dumps(rep, indent=2)}")
-        self.assertEqual(len(rep["assertions"]), 13)
+        self.assertEqual(len(rep["assertions"]), 15)
 
     def test_keyboard_shortcuts_in_headless_chrome(self) -> None:
         rep = self.run_browser_e2e(build_keyboard_runner_js())

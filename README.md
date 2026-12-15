@@ -12,6 +12,9 @@ Extract structured accounting columns (`Date`, `Invoice #`, `Vendor`, `Tax ID / 
 - **Excel-Ready Export:** UTF-8 BOM `.csv` opens cleanly in Microsoft Excel and Google Sheets, alongside `.json` export and inline cell editing.
 - **Accounting ERP Presets:** Includes Standard Excel CSV (Free up to 5 files/batch) plus modular Pro presets for **Siigo / Alegra (Colombia)** and **QuickBooks Online**.
 
+In the raw text field, press **Ctrl+Enter** (**Cmd+Enter** on macOS) to parse the pasted invoices.
+With rows loaded, press **Ctrl+Shift+E** (**Cmd+Shift+E** on macOS) to download the standard Excel CSV.
+
 ## Run Automated E2E Tests (Real Zlib PDF + Headless Chrome)
 ```bash
 python -m unittest discover -s tests -v

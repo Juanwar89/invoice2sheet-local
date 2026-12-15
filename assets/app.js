@@ -395,6 +395,36 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function parsePastedText() {
+    const input = byId("pasteInput");
+    const chunks = Ext.splitMultiInvoiceText(input.value);
+    if (chunks.length === 0) return;
+    chunks.forEach((chunk, idx) => {
+      state.rows.push(Ext.parseInvoiceText(chunk, "Pasted #" + (idx + 1)));
+    });
+    input.value = "";
+    renderTable();
+    showToast(chunks.length + " invoice(s) extracted");
+  }
+
+  function exportCsv(preset) {
+    if (state.rows.length === 0) return;
+    if (preset !== "standard" && !Gate.isProUnlocked()) {
+      showToast(tr("proRequiredToast"));
+      byId("proModal").classList.remove("is-hidden");
+      return;
+    }
+    const csv = Ext.buildCsv(state.rows, preset);
+    const day = new Date().toISOString().slice(0, 10);
+    downloadBlob("invoices-" + preset + "-" + day + ".csv", csv, "text/csv;charset=utf-8");
+    showToast("Excel CSV downloaded");
+  }
+
+  function isShortcut(event) {
+    return (event.ctrlKey || event.metaKey) && !event.altKey
+      && !event.defaultPrevented && !event.isComposing && !event.repeat;
+  }
+
   function bindEvents() {
     byId("langToggleBtn").addEventListener("click", () => {
       state.lang = state.lang === "en" ? "es" : "en";
@@ -433,15 +463,11 @@
       }
     });
 
-    byId("parsePasteBtn").addEventListener("click", () => {
-      const chunks = Ext.splitMultiInvoiceText(byId("pasteInput").value);
-      if (chunks.length === 0) return;
-      chunks.forEach((chunk, idx) => {
-        state.rows.push(Ext.parseInvoiceText(chunk, "Pasted #" + (idx + 1)));
-      });
-      byId("pasteInput").value = "";
-      renderTable();
-      showToast(chunks.length + " invoice(s) extracted");
+    byId("parsePasteBtn").addEventListener("click", parsePastedText);
+    byId("pasteInput").addEventListener("keydown", (event) => {
+      if (!isShortcut(event) || event.shiftKey || event.key !== "Enter") return;
+      event.preventDefault();
+      parsePastedText();
     });
 
     byId("clearAllBtn").addEventListener("click", () => {
@@ -450,17 +476,17 @@
     });
 
     byId("downloadCsvBtn").addEventListener("click", () => {
-      if (state.rows.length === 0) return;
-      const preset = byId("exportPresetSelect").value;
-      if (preset !== "standard" && !Gate.isProUnlocked()) {
-        showToast(tr("proRequiredToast"));
-        byId("proModal").classList.remove("is-hidden");
-        return;
+      exportCsv(byId("exportPresetSelect").value);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (!isShortcut(event) || !event.shiftKey || event.key.toLowerCase() !== "e" || state.rows.length === 0) return;
+      event.preventDefault();
+      // A button click commits the active cell on blur. The shortcut keeps focus.
+      const activeCell = document.activeElement;
+      if (activeCell && activeCell.matches("#resultsTbody .cell-input")) {
+        activeCell.dispatchEvent(new Event("change"));
       }
-      const csv = Ext.buildCsv(state.rows, preset);
-      const day = new Date().toISOString().slice(0, 10);
-      downloadBlob("invoices-" + preset + "-" + day + ".csv", csv, "text/csv;charset=utf-8");
-      showToast("Excel CSV downloaded");
+      exportCsv("standard");
     });
 
     byId("downloadJsonBtn").addEventListener("click", () => {

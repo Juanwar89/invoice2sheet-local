@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Invoice2Sheet - Local PDF Invoice to CSV &amp; Excel Converter</title>
-  <meta name="description" content="Convert PDF and text invoices (USD, COP/NIT, MXN/RFC, CLP/RUT, EUR/VAT) into clean Excel CSV spreadsheets locally in your browser. Files never leave your computer.">
-  <meta property="og:title" content="Invoice2Sheet - Local PDF Invoice to Excel CSV">
-  <meta property="og:description" content="Extract dates, invoice numbers, vendors, Tax IDs (NIT/RFC/RUT/EIN/VAT), taxes, and totals into Excel CSV locally without uploading files.">
+  <title>Invoice2Sheet - Local PDF Bank Statement &amp; Invoice to Excel / QuickBooks / Siigo CSV</title>
+  <meta name="description" content="Convert digital PDF bank statements (Bancolombia, Davivienda, Chase, BofA) and invoices (USD, COP/NIT, MXN/RFC, CLP/RUT, EUR/VAT) into balanced Excel, QuickBooks, and Siigo CSVs 100% locally in your browser. Zero cloud uploads.">
+  <meta property="og:title" content="Invoice2Sheet - Local PDF Bank Statement &amp; Invoice to Excel CSV">
+  <meta property="og:description" content="100% client-side PDF.js parser for bank statements and invoices with Opening + Credits - Debits = Closing balance reconciliation. Files never leave your computer.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://juanwar89.github.io/invoice2sheet-local/">
   <link rel="canonical" href="https://juanwar89.github.io/invoice2sheet-local/">
@@ -20,7 +20,11 @@
       <span class="app-mark" aria-hidden="true">I2S</span>
       <div class="app-title-group">
         <h1 class="app-title">Invoice2Sheet</h1>
-        <span class="app-sub" data-i18n="privacyBadge">Local browser parser · files stay on your PC</span>
+        <span class="app-sub" data-i18n="privacyBadge">PDF.js local engine · files stay on your PC</span>
+      </div>
+      <div class="mode-switch" role="group" aria-label="Document mode">
+        <button type="button" class="mode-btn is-active" id="modeInvoicesBtn" data-i18n="modeInvoices">Invoices</button>
+        <button type="button" class="mode-btn" id="modeStatementsBtn" data-i18n="modeStatements">Bank Statements</button>
       </div>
     </div>
 
@@ -29,12 +33,12 @@
       <select id="exportPresetSelect" class="ctrl-select" aria-label="Export format">
         <option value="standard" data-i18n="presetStandard">Excel CSV (Standard)</option>
         <option value="siigo_alegra" data-i18n="presetSiigo">Siigo / Alegra CSV [Pro]</option>
-        <option value="quickbooks" data-i18n="presetQuickBooks">QuickBooks Bill CSV [Pro]</option>
+        <option value="quickbooks" data-i18n="presetQuickBooks">QuickBooks CSV [Pro]</option>
       </select>
       <button type="button" class="btn btn-solid" id="downloadCsvBtn" data-i18n="downloadCsvBtn">Export .CSV</button>
       <button type="button" class="btn btn-subtle" id="downloadJsonBtn" data-i18n="downloadJsonBtn">JSON</button>
       <span class="v-sep" aria-hidden="true"></span>
-      <button type="button" class="btn btn-subtle" id="openProModalBtn" data-i18n="proBtn">Pro</button>
+      <button type="button" class="btn btn-subtle" id="openProModalBtn" data-i18n="proBtn">Pro ($9 once)</button>
       <button type="button" class="btn btn-subtle" id="langToggleBtn">ES</button>
     </div>
   </header>
@@ -45,19 +49,19 @@
       <div class="drop-strip" id="dropZone">
         <input type="file" id="fileInput" class="is-hidden" multiple accept=".pdf,.txt,.eml,.csv,.html,application/pdf,text/plain">
         <div class="drop-copy">
-          <strong data-i18n="dropTitle">Add PDF or text invoices</strong>
-          <span class="drop-hint" data-i18n="dropDesc">Drag files here (.pdf, .txt, .eml) or select from disk.</span>
+          <strong id="dropTitleEl" data-i18n="dropTitle">Add PDF or text invoices</strong>
+          <span class="drop-hint" id="dropDescEl" data-i18n="dropDesc">Drag files here (.pdf, .txt, .eml) or select from disk.</span>
         </div>
         <div class="drop-actions">
-          <span class="quota-tag" id="batchLimitPill">Up to 5 files/batch</span>
+          <span class="quota-tag" id="batchLimitPill">Free: 5 invoices / 15 rows export</span>
           <button type="button" class="btn btn-dark" id="pickFilesBtn" data-i18n="pickFilesBtn">Choose files</button>
         </div>
       </div>
 
       <details class="paste-drawer">
-        <summary data-i18n="pasteTitle">Paste raw invoice text</summary>
+        <summary id="pasteTitleEl" data-i18n="pasteTitle">Paste raw invoice or statement text</summary>
         <div class="paste-drawer-body">
-          <textarea id="pasteInput" class="paste-area" rows="4" placeholder="Paste invoice text here (separate multiple invoices with ---)"></textarea>
+          <textarea id="pasteInput" class="paste-area" rows="4" placeholder="Paste invoice or bank statement text here (separate multiple invoices with ---)"></textarea>
           <div class="paste-actions">
             <button type="button" class="btn btn-dark btn-sm" id="parsePasteBtn" data-i18n="parsePasteBtn">Parse text</button>
           </div>
@@ -69,7 +73,7 @@
     <section class="sheet-panel">
       <div class="sheet-head">
         <div class="sheet-meta">
-          <strong data-i18n="tableTitle">Extracted Ledger</strong>
+          <strong id="tableTitleEl" data-i18n="tableTitle">Extracted Ledger</strong>
           <span class="sheet-hint" data-i18n="tableSub">Click any cell to edit values before exporting.</span>
         </div>
         <div class="sheet-head-right">
@@ -78,9 +82,30 @@
         </div>
       </div>
 
+      <!-- Bank Statement Mathematical Tie-Out Strip -->
+      <div class="reconcile-bar is-hidden" id="reconcileBar">
+        <label class="reconcile-field">
+          <span data-i18n="openingLbl">Opening</span>
+          <input type="number" step="0.01" id="openingBalanceInput" class="rec-input" placeholder="0.00">
+        </label>
+        <div class="reconcile-stat">
+          <span data-i18n="creditsLbl">Credits (+)</span>
+          <strong id="recCreditsVal">0.00</strong>
+        </div>
+        <div class="reconcile-stat">
+          <span data-i18n="debitsLbl">Debits (-)</span>
+          <strong id="recDebitsVal">0.00</strong>
+        </div>
+        <label class="reconcile-field">
+          <span data-i18n="closingLbl">Closing</span>
+          <input type="number" step="0.01" id="closingBalanceInput" class="rec-input" placeholder="0.00">
+        </label>
+        <span class="rec-badge" id="reconcileBadge">Enter balances to reconcile</span>
+      </div>
+
       <div class="sheet-scroll">
         <table class="sheet-table">
-          <thead>
+          <thead id="sheetThead">
             <tr>
               <th class="col-date" data-i18n="colDate">Date</th>
               <th class="col-inv" data-i18n="colInvoiceNo">Invoice #</th>
@@ -101,14 +126,14 @@
       <!-- Subtle Post-Value Feedback & Star Strip (only shown once user has extracted rows) -->
       <div class="batch-upsell is-hidden" id="batchUpsellBanner">
         <span id="batchUpsellText"></span>
-        <button type="button" class="inline-pro-cta" id="batchUpsellBtn">Unlock Unlimited PDF Batches ($9) →</button>
+        <button type="button" class="inline-pro-cta" id="batchUpsellBtn">Unlock Lifetime Pro ($9 once) →</button>
       </div>
       <div class="feedback-strip is-hidden" id="postValueStrip">
         <span data-i18n="feedbackPrompt">Saved you a few minutes?</span>
         <div class="feedback-links">
-          <button type="button" class="inline-pro-cta" id="inlineProUpgradeBtn">Need 20+ PDFs or Siigo / QuickBooks CSV? Unlock Pro ($9) →</button>
+          <button type="button" class="inline-pro-cta" id="inlineProUpgradeBtn">Need unlimited exports or QuickBooks / Siigo CSV? $9 once →</button>
           <a href="https://github.com/Juanwar89/invoice2sheet-local" target="_blank" rel="noopener noreferrer" class="fb-link" data-i18n="starCta">★ Star on GitHub</a>
-          <a href="https://github.com/Juanwar89/invoice2sheet-local/issues/new?template=feedback_or_format.yml" target="_blank" rel="noopener noreferrer" class="fb-link" data-i18n="reportFormatCta">Report unparsed invoice format / Leave feedback</a>
+          <a href="https://github.com/Juanwar89/invoice2sheet-local/issues/new?template=feedback_or_format.yml" target="_blank" rel="noopener noreferrer" class="fb-link" data-i18n="reportFormatCta">Report unparsed PDF / Leave feedback</a>
         </div>
       </div>
     </section>
@@ -118,23 +143,23 @@
       <h2 class="notes-heading" data-i18n="faqTitle">Technical Notes</h2>
       <div class="notes-list">
         <div class="note-row">
-          <strong data-i18n="faq1Q">Local PDF parsing</strong>
-          <p data-i18n="faq1A">Decompresses FlateDecode PDF text streams in-memory via the browser's standard DecompressionStream API. No document bytes are sent over the network.</p>
+          <strong data-i18n="faq1Q">Local PDF.js engine (Zero cloud uploads)</strong>
+          <p data-i18n="faq1A">Parses digital PDFs (ToUnicode CMaps, ObjStm, FlateDecode) locally using bundled Mozilla PDF.js with Y/X row alignment. No financial bytes leave your browser.</p>
         </div>
         <div class="note-row">
-          <strong data-i18n="faq2Q">Number &amp; tax formats</strong>
-          <p data-i18n="faq2A">Handles US ($1,250.50, EIN), Colombia ($ 450.000 COP, NIT, IVA), Mexico ($1,160.00 MXN, RFC), Chile ($119.000 CLP, RUT), and European (952,00 EUR, VAT) formats.</p>
+          <strong data-i18n="faq2Q">Bank reconciliation &amp; regional formats</strong>
+          <p data-i18n="faq2A">Verifies Opening + Credits - Debits = Closing on statements (Bancolombia, Davivienda, Chase, BofA) and parses USD/EIN, COP/NIT, MXN/RFC, CLP/RUT, PEN/RUC, and EUR/VAT.</p>
         </div>
         <div class="note-row">
-          <strong data-i18n="faq3Q">Scanned image PDFs &amp; custom ERP pipelines</strong>
-          <p data-i18n="faq3A">Image-only scans require OCR. If your team processes hundreds of scanned invoices or needs direct ERP integration, custom Python scripts are available via the developer link below.</p>
+          <strong data-i18n="faq3Q">One-time license &amp; scanned PDFs</strong>
+          <p data-i18n="faq3A">No recurring subscription or annual lock-in ($9 one-time unlocks unlimited rows + QuickBooks 3-column &amp; Siigo CSV). Image-only scans require external OCR.</p>
         </div>
       </div>
     </section>
   </main>
 
   <footer class="footer container">
-    <span>Invoice2Sheet v1.2 · Client-side utility</span>
+    <span>Invoice2Sheet v2.0 · Client-side PDF.js utility</span>
     <div class="footer-links">
       <a href="./dian-cfdi-excel.html">Guía DIAN / CFDI / RUT</a>
       <a href="https://juanwar89.github.io/" target="_blank" rel="noopener noreferrer" data-i18n="hireLink">Custom Python / ERP scripts</a>
@@ -147,15 +172,15 @@
   <div class="modal-backdrop is-hidden" id="proModal">
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="proModalTitle">
       <div class="modal-head">
-        <h2 id="proModalTitle" data-i18n="proModalTitle">Invoice2Sheet Pro</h2>
+        <h2 id="proModalTitle" data-i18n="proModalTitle">Invoice2Sheet Pro — $9 One-Time</h2>
         <button type="button" class="close-btn" id="closeProModalBtn" aria-label="Close">×</button>
       </div>
       <div class="modal-body">
-        <p class="modal-p" data-i18n="proModalDesc">Standard CSV export (up to 5 files per batch) is free. Pro unlocks:</p>
+        <p class="modal-p" data-i18n="proModalDesc">Preview &amp; reconcile unlimited PDFs free. Free export covers up to 5 invoices or 15 statement rows. One-time $9 license (no subscription) unlocks:</p>
         <ul class="pro-list">
-          <li data-i18n="proFeat1">Unlimited PDF/text batch drops</li>
-          <li data-i18n="proFeat2">Siigo / Alegra (Colombia) and QuickBooks Online column mappings</li>
-          <li data-i18n="proFeat3">Offline license validation (no account login required)</li>
+          <li data-i18n="proFeat1">Unlimited invoice &amp; bank statement CSV exports</li>
+          <li data-i18n="proFeat2">QuickBooks Online 3-Column Bank Feed CSV, QuickBooks Bill CSV &amp; Siigo / Alegra (Colombia) templates</li>
+          <li data-i18n="proFeat3">Offline lifetime key (no account login, no recurring billing trap)</li>
         </ul>
 
         <div class="license-box">
@@ -169,13 +194,15 @@
       </div>
       <div class="modal-foot">
         <a href="https://juanwar89.github.io/" target="_blank" rel="noopener noreferrer" class="btn btn-subtle btn-sm" data-i18n="requestCustomBtn">Custom script inquiry</a>
-        <a href="https://ko-fi.com/s/c49de87fb8" target="_blank" rel="noopener noreferrer" class="btn btn-solid btn-sm" id="proCheckoutLink" data-i18n="earlyAccessBtn">Get Pro key ($9)</a>
+        <a href="https://ko-fi.com/s/c49de87fb8" target="_blank" rel="noopener noreferrer" class="btn btn-solid btn-sm" id="proCheckoutLink" data-i18n="earlyAccessBtn">Get Lifetime Key ($9 once)</a>
       </div>
     </div>
   </div>
 
   <div class="toast is-hidden" id="toastEl" role="status" aria-live="polite"></div>
 
+  <script src="./assets/vendor/pdf.min.js"></script>
+  <script src="./assets/vendor/pdf.worker.min.js"></script>
   <script src="./assets/pdf_local.js"></script>
   <script src="./assets/extractor.js"></script>
   <script src="./assets/license_gate.js"></script>

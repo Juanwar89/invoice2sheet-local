@@ -7,20 +7,24 @@
 
   const I18N = {
     en: {
-      privacyBadge: "Local browser parser · files stay on your PC",
-      proBtn: "Pro",
+      privacyBadge: "PDF.js local engine · files stay on your PC",
+      modeInvoices: "Invoices",
+      modeStatements: "Bank Statements",
+      proBtn: "Pro ($9 once)",
       loadSampleBtn: "Load sample data",
       dropTitle: "Add PDF or text invoices",
+      dropTitleStatements: "Add PDF or text bank statements",
       dropDesc: "Drag files here (.pdf, .txt, .eml) or select from disk.",
       pickFilesBtn: "Choose files",
-      pasteTitle: "Paste raw invoice text",
+      pasteTitle: "Paste raw invoice or statement text",
       parsePasteBtn: "Parse text",
       clearAllBtn: "Clear",
       tableTitle: "Extracted Ledger",
+      tableTitleStatements: "Bank Transactions & Tie-Out",
       tableSub: "Click any cell to edit values before exporting.",
       presetStandard: "Excel CSV (Standard)",
       presetSiigo: "Siigo / Alegra CSV [Pro]",
-      presetQuickBooks: "QuickBooks Bill CSV [Pro]",
+      presetQuickBooks: "QuickBooks CSV [Pro]",
       downloadCsvBtn: "Export .CSV",
       downloadJsonBtn: "JSON",
       colDate: "Date",
@@ -32,49 +36,64 @@
       colTax: "Tax / IVA",
       colTotal: "Total",
       colStatus: "Check",
+      colDesc: "Description",
+      colRef: "Ref",
+      colDebit: "Debit (-)",
+      colCredit: "Credit (+)",
+      colBalance: "Balance",
+      openingLbl: "Opening",
+      creditsLbl: "Credits (+)",
+      debitsLbl: "Debits (-)",
+      closingLbl: "Closing",
       faqTitle: "Technical Notes",
-      faq1Q: "Local PDF parsing",
+      faq1Q: "Local PDF.js engine (Zero cloud uploads)",
       faq1A:
-        "Decompresses FlateDecode PDF text streams in-memory via the browser's standard DecompressionStream API. No document bytes are sent over the network.",
-      faq2Q: "Number & tax formats",
+        "Parses digital PDFs (ToUnicode CMaps, ObjStm, FlateDecode) locally using bundled Mozilla PDF.js with Y/X row alignment. No financial bytes leave your browser.",
+      faq2Q: "Bank reconciliation & regional formats",
       faq2A:
-        "Handles US ($1,250.50, EIN), Colombia ($ 450.000 COP, NIT, IVA), Mexico ($1,160.00 MXN, RFC), Chile ($119.000 CLP, RUT), and European (952,00 EUR, VAT) formats.",
-      faq3Q: "Scanned image PDFs & custom ERP pipelines",
+        "Verifies Opening + Credits - Debits = Closing on statements (Bancolombia, Davivienda, Chase, BofA) and parses USD/EIN, COP/NIT, MXN/RFC, CLP/RUT, PEN/RUC, and EUR/VAT.",
+      faq3Q: "One-time license & scanned PDFs",
       faq3A:
-        "Image-only scans require OCR. If your team processes hundreds of scanned invoices or needs direct ERP integration, custom Python scripts are available via the developer link below.",
+        "No recurring subscription or annual lock-in ($9 one-time unlocks unlimited rows + QuickBooks 3-column & Siigo CSV). Image-only scans require external OCR.",
       hireLink: "Custom Python / ERP scripts",
       supportLink: "Ko-fi",
-      proModalTitle: "Invoice2Sheet Pro",
-      proModalDesc: "Standard CSV export (up to 5 files per batch) is free. Pro unlocks:",
-      proFeat1: "Unlimited PDF/text batch drops",
-      proFeat2: "Siigo / Alegra (Colombia) and QuickBooks Online column mappings",
-      proFeat3: "Offline license validation (no account login required)",
+      proModalTitle: "Invoice2Sheet Pro — $9 One-Time",
+      proModalDesc:
+        "Preview & reconcile unlimited PDFs free. Free export covers up to 5 invoices or 15 statement rows. One-time $9 license (no subscription) unlocks:",
+      proFeat1: "Unlimited invoice & bank statement CSV exports",
+      proFeat2: "QuickBooks Online 3-Column Bank Feed CSV, QuickBooks Bill CSV & Siigo / Alegra (Colombia) templates",
+      proFeat3: "Offline lifetime key (no account login, no recurring billing trap)",
       proKeyLabel: "License key",
       activateBtn: "Unlock",
       requestCustomBtn: "Custom script inquiry",
-      earlyAccessBtn: "Get Pro key ($9)",
-      emptyTable: "No rows yet. Drop PDF/text invoices above or click 'Load sample data'.",
-      proRequiredToast: "ERP presets require a Pro key (Standard Excel CSV is free).",
-      batchCappedToast: "Free mode processes 5 files per drop. Unlock Pro for unlimited batches.",
+      earlyAccessBtn: "Get Lifetime Key ($9 once)",
+      emptyTable: "No rows yet. Drop PDF/text files above or click 'Load sample data'.",
+      proRequiredToast: "QuickBooks / Siigo templates require a $9 one-time Pro key.",
+      exportCapToast: "Free export covers up to 5 invoices / 15 statement rows. Unlock $9 lifetime Pro for full export.",
+      batchCappedToast: "Free mode processes 5 files per drop. Unlock $9 lifetime Pro for unlimited drops.",
       feedbackPrompt: "Useful for your workflow?",
       starCta: "★ Star on GitHub",
-      reportFormatCta: "Report unparsed invoice format / Feedback"
+      reportFormatCta: "Report unparsed PDF / Feedback"
     },
     es: {
-      privacyBadge: "Procesado local · tus archivos no salen del PC",
-      proBtn: "Pro",
+      privacyBadge: "Motor local PDF.js · tus archivos no salen del PC",
+      modeInvoices: "Facturas",
+      modeStatements: "Extractos Bancarios",
+      proBtn: "Pro ($9 único)",
       loadSampleBtn: "Cargar datos de prueba",
       dropTitle: "Agregar facturas PDF o texto",
+      dropTitleStatements: "Agregar extractos bancarios PDF o texto",
       dropDesc: "Arrastra archivos aquí (.pdf, .txt, .eml) o selecciónalos del disco.",
       pickFilesBtn: "Elegir archivos",
-      pasteTitle: "Pegar texto de factura",
+      pasteTitle: "Pegar texto de factura o extracto",
       parsePasteBtn: "Procesar texto",
       clearAllBtn: "Limpiar",
       tableTitle: "Libro Extraído",
+      tableTitleStatements: "Movimientos y Cuadre Matemático",
       tableSub: "Haz clic en cualquier celda para corregir valores antes de exportar.",
       presetStandard: "Excel CSV (Estándar)",
       presetSiigo: "Siigo / Alegra CSV [Pro]",
-      presetQuickBooks: "QuickBooks Bill CSV [Pro]",
+      presetQuickBooks: "QuickBooks CSV [Pro]",
       downloadCsvBtn: "Exportar .CSV",
       downloadJsonBtn: "JSON",
       colDate: "Fecha",
@@ -86,39 +105,55 @@
       colTax: "IVA / Tax",
       colTotal: "Total",
       colStatus: "Estado",
+      colDesc: "Descripción",
+      colRef: "Ref",
+      colDebit: "Débito (-)",
+      colCredit: "Crédito (+)",
+      colBalance: "Saldo",
+      openingLbl: "Saldo inicial",
+      creditsLbl: "Entradas (+)",
+      debitsLbl: "Salidas (-)",
+      closingLbl: "Saldo final",
       faqTitle: "Notas Técnicas",
-      faq1Q: "Lectura local de PDF",
+      faq1Q: "Motor local PDF.js (Cero subida a la nube)",
       faq1A:
-        "Descomprime streams FlateDecode en memoria usando DecompressionStream del navegador. Ningún archivo viaja por red.",
-      faq2Q: "Formatos numéricos y tributarios",
+        "Extrae PDFs digitales (ToUnicode, ObjStm, FlateDecode) en memoria con Mozilla PDF.js y alineación de filas Y/X. Ningún dato financiero sale de tu navegador.",
+      faq2Q: "Conciliación bancaria y formatos por país",
       faq2A:
-        "Soporta Colombia ($ 450.000 COP, NIT, IVA), México ($1,160.00 MXN, RFC/CFDI), Chile ($119.000 CLP, RUT), EE. UU. ($1,250.50, EIN) y Europa (952,00 EUR, VAT).",
-      faq3Q: "PDFs escaneados como imagen e integración ERP",
+        "Verifica Saldo inicial + Entradas - Salidas = Saldo final (Bancolombia, Davivienda, Chase, BofA) y soporta COP/NIT, USD/EIN, MXN/RFC, CLP/RUT, PEN/RUC y EUR/VAT.",
+      faq3Q: "Pago único sin suscripciones y PDFs escaneados",
       faq3A:
-        "Los escaneos en imagen requieren OCR. Si manejas cientos de facturas escaneadas o conexión directa con tu ERP, solicita un script Python a medida abajo.",
+        "Sin cobros mensuales ni trampas anuales ($9 pago único desbloquea filas ilimitadas + CSV QuickBooks 3 columnas y Siigo). Escaneos de imagen requieren OCR.",
       hireLink: "Scripts Python / ERP a medida",
       supportLink: "Ko-fi",
-      proModalTitle: "Invoice2Sheet Pro",
-      proModalDesc: "La exportación CSV estándar (hasta 5 archivos por lote) es gratuita. Pro habilita:",
-      proFeat1: "Lotes ilimitados de archivos PDF/texto",
-      proFeat2: "Columnas directas para Siigo / Alegra (Colombia) y QuickBooks",
-      proFeat3: "Validación offline de llave sin crear cuentas",
+      proModalTitle: "Invoice2Sheet Pro — $9 Pago Único",
+      proModalDesc:
+        "Previsualiza y cuadra PDFs gratis. La exportación gratis cubre hasta 5 facturas o 15 movimientos. La llave Pro ($9 una vez, sin suscripción) habilita:",
+      proFeat1: "Exportación CSV ilimitada de facturas y extractos bancarios",
+      proFeat2: "QuickBooks Bank Feed 3 columnas, QuickBooks Bill y plantillas Siigo / Alegra (Colombia)",
+      proFeat3: "Llave vitalicia offline (sin crear cuentas ni cobros recurrentes)",
       proKeyLabel: "Llave de licencia",
       activateBtn: "Activar",
       requestCustomBtn: "Cotizar script a medida",
-      earlyAccessBtn: "Obtener llave Pro ($9)",
-      emptyTable: "Sin filas aún. Arrastra facturas PDF/texto arriba o pulsa 'Cargar datos de prueba'.",
-      proRequiredToast: "Las plantillas ERP requieren llave Pro (Excel CSV estándar es gratis).",
-      batchCappedToast: "El modo gratis procesa 5 archivos por lote. Pro habilita lotes ilimitados.",
+      earlyAccessBtn: "Obtener llave vitalicia ($9)",
+      emptyTable: "Sin filas aún. Arrastra PDFs arriba o pulsa 'Cargar datos de prueba'.",
+      proRequiredToast: "Las plantillas QuickBooks / Siigo requieren llave Pro ($9 pago único).",
+      exportCapToast: "El modo gratis exporta hasta 5 facturas o 15 movimientos. Activa Pro ($9 pago único).",
+      batchCappedToast: "El modo gratis procesa 5 archivos por lote. Pro ($9 pago único) habilita lotes ilimitados.",
       feedbackPrompt: "¿Te sirvió la extracción?",
       starCta: "★ Dar estrella en GitHub",
-      reportFormatCta: "Reportar formato de factura / Dejar comentario"
+      reportFormatCta: "Reportar PDF no leído / Dejar comentario"
     }
   };
 
   const state = {
     lang: "en",
+    mode: "invoices",
     rows: [],
+    statementRows: [],
+    openingBalance: null,
+    closingBalance: null,
+    statementCurrency: "USD",
     toastTimer: null
   };
 
@@ -166,6 +201,20 @@
     state.toastTimer = setTimeout(() => t.classList.add("is-hidden"), 2800);
   }
 
+  function activeRows() {
+    return state.mode === "statements" ? state.statementRows : state.rows;
+  }
+
+  function updateModeCopy() {
+    const isStmt = state.mode === "statements";
+    byId("modeInvoicesBtn").classList.toggle("is-active", !isStmt);
+    byId("modeStatementsBtn").classList.toggle("is-active", isStmt);
+    byId("dropTitleEl").textContent = isStmt ? tr("dropTitleStatements") : tr("dropTitle");
+    byId("tableTitleEl").textContent = isStmt ? tr("tableTitleStatements") : tr("tableTitle");
+    const recBar = byId("reconcileBar");
+    if (recBar) recBar.classList.toggle("is-hidden", !isStmt);
+  }
+
   function applyI18n() {
     document.documentElement.lang = state.lang;
     byId("langToggleBtn").textContent = state.lang === "en" ? "ES" : "EN";
@@ -173,6 +222,7 @@
       const key = node.getAttribute("data-i18n");
       if (key) node.textContent = tr(key);
     });
+    updateModeCopy();
     updateProIndicators();
     renderTable();
   }
@@ -180,8 +230,8 @@
   function updateProIndicators() {
     const unlocked = Gate.isProUnlocked();
     byId("batchLimitPill").textContent = unlocked
-      ? (state.lang === "es" ? "Pro activo · Lotes ilimitados" : "Pro Active · Unlimited batches")
-      : (state.lang === "es" ? "Gratis: hasta 5 archivos/lote" : "Free: up to 5 files/batch");
+      ? (state.lang === "es" ? "Pro activo · Exportación ilimitada" : "Pro Active · Unlimited exports")
+      : (state.lang === "es" ? "Gratis: 5 facturas / 15 mov." : "Free: 5 invoices / 15 rows");
     byId("openProModalBtn").textContent = unlocked ? "Pro Active" : tr("proBtn");
     const statusEl = byId("proStatusText");
     if (unlocked) {
@@ -192,57 +242,111 @@
     }
   }
 
+  function fmtMoney(val, curr) {
+    const dec = curr === "COP" || curr === "CLP" ? 0 : 2;
+    return (Number(val) || 0).toLocaleString("en-US", {
+      minimumFractionDigits: dec,
+      maximumFractionDigits: dec
+    });
+  }
+
+  function renderReconciliation() {
+    if (state.mode !== "statements") return;
+    const rec = Ext.computeStatementReconciliation(
+      state.statementRows,
+      state.openingBalance,
+      state.closingBalance
+    );
+    const curr = state.statementCurrency || "USD";
+    byId("recCreditsVal").textContent = fmtMoney(rec.totalCredits, curr);
+    byId("recDebitsVal").textContent = fmtMoney(rec.totalDebits, curr);
+
+    const openInp = byId("openingBalanceInput");
+    const closeInp = byId("closingBalanceInput");
+    if (document.activeElement !== openInp) {
+      openInp.value = state.openingBalance !== null ? String(state.openingBalance) : "";
+    }
+    if (document.activeElement !== closeInp) {
+      closeInp.value = state.closingBalance !== null ? String(state.closingBalance) : "";
+    }
+
+    const badge = byId("reconcileBadge");
+    badge.className = "rec-badge";
+    if (state.statementRows.length === 0) {
+      badge.textContent = state.lang === "es" ? "Carga un extracto para cuadrar saldos" : "Load a statement to reconcile";
+      return;
+    }
+    if (rec.difference === null) {
+      badge.textContent = state.lang === "es"
+        ? "Ingresa saldo inicial y final para verificar cuadre"
+        : "Enter opening & closing balance to tie out";
+      return;
+    }
+    if (rec.isReconciled) {
+      badge.classList.add("is-ok");
+      badge.textContent = state.lang === "es"
+        ? "✓ Cuadrado (Dif: " + fmtMoney(0, curr) + " " + curr + ")"
+        : "✓ Reconciled (Diff: " + fmtMoney(0, curr) + " " + curr + ")";
+    } else {
+      badge.classList.add("is-warn");
+      badge.textContent = state.lang === "es"
+        ? "⚠ Diferencia: " + fmtMoney(rec.difference, curr) + " " + curr
+        : "⚠ Discrepancy: " + fmtMoney(rec.difference, curr) + " " + curr;
+    }
+  }
+
   function renderSummary() {
     const bar = byId("summaryBar");
     clearEl(bar);
-    if (state.rows.length === 0) return;
+    const rows = activeRows();
+    if (rows.length === 0) return;
 
-    const byCurr = {};
-    state.rows.forEach((r) => {
-      const c = r.currency || "USD";
-      byCurr[c] = (byCurr[c] || 0) + (Number(r.total) || 0);
-    });
-
-    bar.appendChild(
-      el("div", { className: "sum-chip" }, [
-        state.lang === "es" ? "Facturas:" : "Invoices:",
-        el("strong", { textContent: String(state.rows.length) })
-      ])
-    );
-
-    Object.keys(byCurr).forEach((curr) => {
-      const val = Math.round(byCurr[curr] * 100) / 100;
+    if (state.mode === "statements") {
+      const rec = Ext.computeStatementReconciliation(rows, state.openingBalance, state.closingBalance);
+      const curr = state.statementCurrency || "USD";
       bar.appendChild(
         el("div", { className: "sum-chip" }, [
-          "Total " + curr + ":",
-          el("strong", { textContent: val.toLocaleString("en-US", { minimumFractionDigits: curr === "COP" ? 0 : 2 }) })
+          state.lang === "es" ? "Movimientos:" : "Txns:",
+          el("strong", { textContent: String(rows.length) })
         ])
       );
-    });
+      bar.appendChild(
+        el("div", { className: "sum-chip" }, [
+          state.lang === "es" ? "Neto:" : "Net:",
+          el("strong", { textContent: fmtMoney(rec.netChange, curr) + " " + curr })
+        ])
+      );
+    } else {
+      const byCurr = {};
+      rows.forEach((r) => {
+        const c = r.currency || "USD";
+        byCurr[c] = (byCurr[c] || 0) + (Number(r.total) || 0);
+      });
 
-    let lifetimeInvoices = 0;
-    try {
-      lifetimeInvoices = parseInt(global.localStorage.getItem("i2s_lifetime_invoices") || "0", 10) || 0;
-    } catch (_err) {
-      lifetimeInvoices = 0;
-    }
-    const prevRows = state.lastRowCount || 0;
-    if (state.rows.length > prevRows) {
-      lifetimeInvoices += (state.rows.length - prevRows);
-      try {
-        global.localStorage.setItem("i2s_lifetime_invoices", String(lifetimeInvoices));
-      } catch (_err) {
-        // Ignore private mode errors
-      }
-    }
-    state.lastRowCount = state.rows.length;
+      bar.appendChild(
+        el("div", { className: "sum-chip" }, [
+          state.lang === "es" ? "Facturas:" : "Invoices:",
+          el("strong", { textContent: String(rows.length) })
+        ])
+      );
 
-    const minsSaved = Math.max(1, Math.round(state.rows.length * 3.5));
+      Object.keys(byCurr).forEach((curr) => {
+        const val = Math.round(byCurr[curr] * 100) / 100;
+        bar.appendChild(
+          el("div", { className: "sum-chip" }, [
+            "Total " + curr + ":",
+            el("strong", { textContent: fmtMoney(val, curr) })
+          ])
+        );
+      });
+    }
+
+    const minsSaved = Math.max(1, Math.round(rows.length * 3));
     bar.appendChild(
       el("div", { className: "sum-chip sum-chip-win" }, [
         state.lang === "es"
-          ? "⚡ ~" + minsSaved + " min ahorrados · Total PC: " + Math.max(lifetimeInvoices, state.rows.length)
-          : "⚡ ~" + minsSaved + " min typing saved · PC total: " + Math.max(lifetimeInvoices, state.rows.length)
+          ? "⚡ ~" + minsSaved + " min ahorrados"
+          : "⚡ ~" + minsSaved + " min typing saved"
       ])
     );
 
@@ -251,8 +355,8 @@
       inlineProBtn.classList.toggle("is-hidden", Gate.isProUnlocked());
       inlineProBtn.textContent =
         state.lang === "es"
-          ? "¿20+ facturas o plantillas Siigo / Alegra / QuickBooks? Desbloquea Pro ($9) →"
-          : "Have 20+ PDFs or use Siigo / Alegra / QuickBooks? Unlock Pro ($9) →";
+          ? "¿Exportar lote completo o QuickBooks / Siigo? Pro $9 pago único →"
+          : "Need unlimited rows or QuickBooks / Siigo CSV? $9 one-time →";
     }
   }
 
@@ -266,28 +370,99 @@
     inp.addEventListener("change", () => {
       row[field] = isNumber ? (parseFloat(inp.value) || 0) : inp.value.trim();
       renderSummary();
+      renderReconciliation();
     });
     return inp;
   }
 
+  function renderTableHeader() {
+    const thead = byId("sheetThead");
+    clearEl(thead);
+    if (state.mode === "statements") {
+      thead.appendChild(
+        el("tr", {}, [
+          el("th", { className: "col-date", textContent: tr("colDate") }),
+          el("th", { className: "col-vendor", textContent: tr("colDesc") }),
+          el("th", { className: "col-taxid", textContent: tr("colRef") }),
+          el("th", { className: "col-curr", textContent: tr("colCurrency") }),
+          el("th", { className: "col-num", textContent: tr("colDebit") }),
+          el("th", { className: "col-num", textContent: tr("colCredit") }),
+          el("th", { className: "col-num", textContent: tr("colBalance") }),
+          el("th", { className: "col-act" })
+        ])
+      );
+      return;
+    }
+    thead.appendChild(
+      el("tr", {}, [
+        el("th", { className: "col-date", textContent: tr("colDate") }),
+        el("th", { className: "col-inv", textContent: tr("colInvoiceNo") }),
+        el("th", { className: "col-vendor", textContent: tr("colVendor") }),
+        el("th", { className: "col-taxid", textContent: tr("colTaxId") }),
+        el("th", { className: "col-curr", textContent: tr("colCurrency") }),
+        el("th", { className: "col-num", textContent: tr("colSubtotal") }),
+        el("th", { className: "col-num", textContent: tr("colTax") }),
+        el("th", { className: "col-num", textContent: tr("colTotal") }),
+        el("th", { className: "col-status", textContent: tr("colStatus") }),
+        el("th", { className: "col-act" })
+      ])
+    );
+  }
+
   function renderTable() {
+    renderTableHeader();
     renderSummary();
+    renderReconciliation();
+
     const tbody = byId("resultsTbody");
     clearEl(tbody);
+    const rows = activeRows();
+    const colsCount = state.mode === "statements" ? 8 : 10;
+
     const fbStrip = byId("postValueStrip");
     if (fbStrip) {
-      fbStrip.classList.toggle("is-hidden", state.rows.length === 0);
+      fbStrip.classList.toggle("is-hidden", rows.length === 0);
     }
 
-    if (state.rows.length === 0) {
-      const trNode = el("tr", {}, [
-        el("td", { colspan: "10", className: "muted", textContent: tr("emptyTable") })
-      ]);
-      tbody.appendChild(trNode);
+    if (rows.length === 0) {
+      tbody.appendChild(
+        el("tr", {}, [
+          el("td", { colspan: String(colsCount), className: "muted", textContent: tr("emptyTable") })
+        ])
+      );
       return;
     }
 
-    state.rows.forEach((row) => {
+    if (state.mode === "statements") {
+      rows.forEach((row) => {
+        tbody.appendChild(
+          el("tr", {}, [
+            el("td", {}, [makeCellInput(row, "date", false)]),
+            el("td", {}, [makeCellInput(row, "description", false)]),
+            el("td", {}, [makeCellInput(row, "reference", false)]),
+            el("td", {}, [makeCellInput(row, "currency", false)]),
+            el("td", {}, [makeCellInput(row, "debit", true)]),
+            el("td", {}, [makeCellInput(row, "credit", true)]),
+            el("td", {}, [makeCellInput(row, "balance", true)]),
+            el("td", {}, [
+              el("button", {
+                type: "button",
+                className: "del-row-btn",
+                title: "Remove row",
+                textContent: "×",
+                onClick: () => {
+                  state.statementRows = state.statementRows.filter((r) => r.id !== row.id);
+                  renderTable();
+                }
+              })
+            ])
+          ])
+        );
+      });
+      return;
+    }
+
+    rows.forEach((row) => {
       const confClass =
         row.confidence === "high"
           ? "conf-pill conf-high"
@@ -295,31 +470,45 @@
           ? "conf-pill conf-medium"
           : "conf-pill conf-review";
 
-      const trNode = el("tr", {}, [
-        el("td", {}, [makeCellInput(row, "date", false)]),
-        el("td", {}, [makeCellInput(row, "invoiceNo", false)]),
-        el("td", {}, [makeCellInput(row, "vendor", false)]),
-        el("td", {}, [makeCellInput(row, "taxId", false)]),
-        el("td", {}, [makeCellInput(row, "currency", false)]),
-        el("td", {}, [makeCellInput(row, "subtotal", true)]),
-        el("td", {}, [makeCellInput(row, "tax", true)]),
-        el("td", {}, [makeCellInput(row, "total", true)]),
-        el("td", {}, [el("span", { className: confClass, textContent: row.confidence })]),
-        el("td", {}, [
-          el("button", {
-            type: "button",
-            className: "del-row-btn",
-            title: "Remove row",
-            textContent: "×",
-            onClick: () => {
-              state.rows = state.rows.filter((r) => r.id !== row.id);
-              renderTable();
-            }
-          })
+      tbody.appendChild(
+        el("tr", {}, [
+          el("td", {}, [makeCellInput(row, "date", false)]),
+          el("td", {}, [makeCellInput(row, "invoiceNo", false)]),
+          el("td", {}, [makeCellInput(row, "vendor", false)]),
+          el("td", {}, [makeCellInput(row, "taxId", false)]),
+          el("td", {}, [makeCellInput(row, "currency", false)]),
+          el("td", {}, [makeCellInput(row, "subtotal", true)]),
+          el("td", {}, [makeCellInput(row, "tax", true)]),
+          el("td", {}, [makeCellInput(row, "total", true)]),
+          el("td", {}, [el("span", { className: confClass, textContent: row.confidence })]),
+          el("td", {}, [
+            el("button", {
+              type: "button",
+              className: "del-row-btn",
+              title: "Remove row",
+              textContent: "×",
+              onClick: () => {
+                state.rows = state.rows.filter((r) => r.id !== row.id);
+                renderTable();
+              }
+            })
+          ])
         ])
-      ]);
-      tbody.appendChild(trNode);
+      );
     });
+  }
+
+  function appendStatementText(rawText, sourceName) {
+    const parsed = Ext.parseBankStatementText(rawText, sourceName);
+    if (parsed.currency) state.statementCurrency = parsed.currency;
+    if (parsed.openingBalance !== null && state.openingBalance === null) {
+      state.openingBalance = parsed.openingBalance;
+    }
+    if (parsed.closingBalance !== null) {
+      state.closingBalance = parsed.closingBalance;
+    }
+    parsed.rows.forEach((r) => state.statementRows.push(r));
+    return parsed.rows.length;
   }
 
   async function processFiles(fileList) {
@@ -336,8 +525,8 @@
         upsellBanner.classList.remove("is-hidden");
         upsellText.textContent =
           state.lang === "es"
-            ? "Procesadas 5 de " + files.length + " facturas (límite gratis). Desbloquea lotes ilimitados + Siigo/QuickBooks para procesar las " + (files.length - 5) + " restantes al instante."
-            : "Extracted 5 of " + files.length + " files (Free batch limit). Unlock Unlimited Batches + Siigo/QuickBooks to parse the remaining " + (files.length - 5) + " instantly.";
+            ? "Procesados 5 de " + files.length + " archivos (límite por lote gratis). Desbloquea Pro ($9 pago único) para lotes ilimitados."
+            : "Extracted 5 of " + files.length + " files (free drop cap). Unlock Lifetime Pro ($9 once) for unlimited drops.";
       }
     } else if (upsellBanner) {
       upsellBanner.classList.add("is-hidden");
@@ -354,7 +543,10 @@
       } else {
         rawText = await file.text();
       }
-      if (rawText && rawText.trim()) {
+
+      if (state.mode === "statements") {
+        added += appendStatementText(rawText, file.name);
+      } else if (rawText && rawText.trim()) {
         state.rows.push(Ext.parseInvoiceText(rawText, file.name));
         added += 1;
       } else {
@@ -378,8 +570,8 @@
     renderTable();
     showToast(
       state.lang === "es"
-        ? added + " factura(s) procesadas localmente"
-        : added + " invoice(s) extracted locally"
+        ? added + (state.mode === "statements" ? " movimiento(s) extraídos" : " factura(s) procesadas")
+        : added + (state.mode === "statements" ? " transaction(s) extracted" : " invoice(s) extracted")
     );
   }
 
@@ -397,7 +589,18 @@
 
   function parsePastedText() {
     const input = byId("pasteInput");
-    const chunks = Ext.splitMultiInvoiceText(input.value);
+    const raw = String(input.value || "").trim();
+    if (!raw) return;
+
+    if (state.mode === "statements") {
+      const count = appendStatementText(raw, "Pasted Statement");
+      input.value = "";
+      renderTable();
+      showToast(count + " transaction(s) extracted");
+      return;
+    }
+
+    const chunks = Ext.splitMultiInvoiceText(raw);
     if (chunks.length === 0) return;
     chunks.forEach((chunk, idx) => {
       state.rows.push(Ext.parseInvoiceText(chunk, "Pasted #" + (idx + 1)));
@@ -408,15 +611,22 @@
   }
 
   function exportCsv(preset) {
-    if (state.rows.length === 0) return;
-    if (preset !== "standard" && !Gate.isProUnlocked()) {
-      showToast(tr("proRequiredToast"));
+    const rows = activeRows();
+    if (rows.length === 0) return;
+
+    const gateCheck = Gate.canExportRows(state.mode, rows.length, preset);
+    if (!gateCheck.ok) {
+      showToast(gateCheck.reason === "preset_pro" ? tr("proRequiredToast") : tr("exportCapToast"));
       byId("proModal").classList.remove("is-hidden");
       return;
     }
-    const csv = Ext.buildCsv(state.rows, preset);
+
+    const csv = state.mode === "statements"
+      ? Ext.buildStatementCsv(rows, preset)
+      : Ext.buildCsv(rows, preset);
+    const prefix = state.mode === "statements" ? "statements-" : "invoices-";
     const day = new Date().toISOString().slice(0, 10);
-    downloadBlob("invoices-" + preset + "-" + day + ".csv", csv, "text/csv;charset=utf-8");
+    downloadBlob(prefix + preset + "-" + day + ".csv", csv, "text/csv;charset=utf-8");
     showToast("Excel CSV downloaded");
   }
 
@@ -425,13 +635,43 @@
       && !event.defaultPrevented && !event.isComposing && !event.repeat;
   }
 
+  function setMode(mode) {
+    state.mode = mode === "statements" ? "statements" : "invoices";
+    updateModeCopy();
+    renderTable();
+  }
+
   function bindEvents() {
     byId("langToggleBtn").addEventListener("click", () => {
       state.lang = state.lang === "en" ? "es" : "en";
       applyI18n();
     });
 
+    byId("modeInvoicesBtn").addEventListener("click", () => setMode("invoices"));
+    byId("modeStatementsBtn").addEventListener("click", () => setMode("statements"));
+
+    byId("openingBalanceInput").addEventListener("change", (e) => {
+      const v = parseFloat(e.target.value);
+      state.openingBalance = Number.isFinite(v) ? v : null;
+      renderReconciliation();
+    });
+    byId("closingBalanceInput").addEventListener("change", (e) => {
+      const v = parseFloat(e.target.value);
+      state.closingBalance = Number.isFinite(v) ? v : null;
+      renderReconciliation();
+    });
+
     byId("loadSampleBtn").addEventListener("click", () => {
+      if (state.mode === "statements") {
+        const count = appendStatementText(Ext.SAMPLE_STATEMENT.text, Ext.SAMPLE_STATEMENT.name);
+        renderTable();
+        showToast(
+          state.lang === "es"
+            ? count + " movimientos de extracto Bancolombia cargados"
+            : count + " Bancolombia statement rows extracted"
+        );
+        return;
+      }
       Ext.SAMPLE_INVOICES.forEach((s) => {
         state.rows.push(Ext.parseInvoiceText(s.text, s.name));
       });
@@ -471,7 +711,13 @@
     });
 
     byId("clearAllBtn").addEventListener("click", () => {
-      state.rows = [];
+      if (state.mode === "statements") {
+        state.statementRows = [];
+        state.openingBalance = null;
+        state.closingBalance = null;
+      } else {
+        state.rows = [];
+      }
       renderTable();
     });
 
@@ -479,9 +725,9 @@
       exportCsv(byId("exportPresetSelect").value);
     });
     document.addEventListener("keydown", (event) => {
-      if (!isShortcut(event) || !event.shiftKey || event.key.toLowerCase() !== "e" || state.rows.length === 0) return;
+      const rows = activeRows();
+      if (!isShortcut(event) || !event.shiftKey || event.key.toLowerCase() !== "e" || rows.length === 0) return;
       event.preventDefault();
-      // A button click commits the active cell on blur. The shortcut keeps focus.
       const activeCell = document.activeElement;
       if (activeCell && activeCell.matches("#resultsTbody .cell-input")) {
         activeCell.dispatchEvent(new Event("change"));
@@ -490,11 +736,13 @@
     });
 
     byId("downloadJsonBtn").addEventListener("click", () => {
-      if (state.rows.length === 0) return;
+      const rows = activeRows();
+      if (rows.length === 0) return;
       const day = new Date().toISOString().slice(0, 10);
+      const prefix = state.mode === "statements" ? "statements-" : "invoices-";
       downloadBlob(
-        "invoices-" + day + ".json",
-        JSON.stringify(state.rows, null, 2),
+        prefix + day + ".json",
+        JSON.stringify(rows, null, 2),
         "application/json;charset=utf-8"
       );
       showToast("JSON downloaded");
@@ -524,6 +772,10 @@
 
   global.Invoice2SheetApp = {
     getRows: () => state.rows,
+    getStatementRows: () => state.statementRows,
+    getReconciliation: () =>
+      Ext.computeStatementReconciliation(state.statementRows, state.openingBalance, state.closingBalance),
+    setMode,
     processFiles
   };
 
@@ -531,8 +783,9 @@
     try {
       const p = new URLSearchParams(global.location.search || "");
       if (p.get("lang") === "es") state.lang = "es";
+      if (p.get("mode") === "statements") state.mode = "statements";
     } catch (_err) {
-      // Default EN
+      // Default EN / invoices
     }
     bindEvents();
     applyI18n();

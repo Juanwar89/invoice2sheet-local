@@ -1,8 +1,9 @@
 (function (global) {
   "use strict";
 
-  // Freemium / Pro Subscription foundation with deterministic Base-36 checksum validation.
-  // Free tier is 100% functional locally; Pro unlocks unlimited batch size & accounting ERP presets.
+  // Freemium / Pro one-time lifetime license gate with deterministic Base-36 checksum validation.
+  // Free tier exports up to 5 invoices or 15 statement rows per export with live preview & reconciliation.
+  // Pro ($9 one-time) unlocks unlimited exports + QuickBooks & Siigo/Alegra CSV templates.
 
   const LICENSE_STORAGE_KEY = "i2s_pro_license_v1";
   const ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -10,7 +11,10 @@
 
   const PRO_CONFIG = {
     freeMaxBatchFiles: 5,
-    monthlyPriceUsd: 9,
+    freeMaxExportInvoices: 5,
+    freeMaxExportStatementRows: 15,
+    lifetimePriceUsd: 9,
+    billingModel: "one_time",
     polarCheckoutUrl: "https://ko-fi.com/s/c49de87fb8",
     supportUrl: "https://ko-fi.com/s/c49de87fb8",
     customHireUrl: "https://juanwar89.github.io/"
@@ -47,6 +51,20 @@
     return Boolean(lic && verifyChecksumKey(String(lic.key || "").trim().toUpperCase()));
   }
 
+  function canExportRows(mode, rowCount, preset) {
+    if (isProUnlocked()) return { ok: true };
+    if (preset && preset !== "standard") {
+      return { ok: false, reason: "preset_pro" };
+    }
+    const limit = mode === "statements"
+      ? PRO_CONFIG.freeMaxExportStatementRows
+      : PRO_CONFIG.freeMaxExportInvoices;
+    if (rowCount > limit) {
+      return { ok: false, reason: "row_cap", limit: limit };
+    }
+    return { ok: true };
+  }
+
   function activateLocalLicenseKey(rawKey) {
     const clean = String(rawKey || "").trim().toUpperCase();
     if (!verifyChecksumKey(clean)) {
@@ -75,6 +93,7 @@
     PRO_CONFIG,
     getSavedLicense,
     isProUnlocked,
+    canExportRows,
     activateLocalLicenseKey,
     clearLicense
   };

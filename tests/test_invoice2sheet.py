@@ -75,8 +75,9 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         return
 
 
-class ReusableTCPServer(socketserver.TCPServer):
+class ReusableTCPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
     allow_reuse_address = True
+    daemon_threads = True
 
 
 def build_runner_js(pdf_b64: str) -> str:
@@ -298,6 +299,145 @@ window.addEventListener("DOMContentLoaded", async () => {
 """
 
 
+def make_xref_pdf_b64() -> str:
+    """Build a standard PDF 1.4 with xref table + trailer so Mozilla PDF.js parses it end-to-end."""
+    stream_data = (
+        "BT\n"
+        "/F1 11 Tf\n"
+        "50 740 Td (Bancolombia Extracto) Tj\n"
+        "0 -16 Td (Saldo Anterior: $ 1.000.000) Tj\n"
+        "0 -16 Td (2026-12-03  ABONO NOMINA 1102  $ 500.000  $ 1.500.000) Tj\n"
+        "0 -16 Td (2026-12-05  COMPRA SUPERMERCADO 4412  $ 200.000  $ 1.300.000) Tj\n"
+        "0 -16 Td (Saldo Final: $ 1.300.000) Tj\n"
+        "ET\n"
+    ).encode("latin1")
+    objs = [
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+        b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n",
+        b"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+        b"5 0 obj\n<< /Length " + str(len(stream_data)).encode("ascii") + b" >>\nstream\n" + stream_data + b"endstream\nendobj\n",
+    ]
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = [0]
+    for obj in objs:
+        offsets.append(len(out))
+        out.extend(obj)
+    xref_pos = len(out)
+    out.extend(f"xref\n0 {len(offsets)}\n".encode("ascii"))
+    out.extend(b"0000000000 65535 f \n")
+    for off in offsets[1:]:
+        out.extend(f"{off:010d} 00000 n \n".encode("ascii"))
+    out.extend(
+        (
+            f"trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\n"
+            f"startxref\n{xref_pos}\n%%EOF\n"
+        ).encode("ascii")
+    )
+    return base64.b64encode(bytes(out)).decode("ascii")
+
+
+def build_statement_runner_js(xref_pdf_b64: str) -> str:
+    return f"""
+window.addEventListener("DOMContentLoaded", async () => {{
+  const report = {{ assertions: [], errors: [] }};
+  const check = (name, ok, detail) => {{
+    report.assertions.push({{ name, ok: Boolean(ok), detail: detail || "" }});
+    if (!ok) report.errors.push(name + (detail ? " -> " + detail : ""));
+  }};
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const blobs = [];
+  const filenames = [];
+  const createUrl = URL.createObjectURL;
+  const anchorClick = HTMLAnchorElement.prototype.click;
+  URL.createObjectURL = (blob) => {{
+    blobs.push(blob);
+    return createUrl.call(URL, blob);
+  }};
+  HTMLAnchorElement.prototype.click = function () {{ filenames.push(this.download); }};
+
+  try {{
+    check("PdfJs_loaded_locally", Boolean(window.pdfjsLib && window.pdfjsLib.getDocument));
+
+    // 1. Parse real PDF with xref table via Mozilla PDF.js into Bank Statement mode
+    document.getElementById("modeStatementsBtn").click();
+    await wait(40);
+    const binStr = atob("{xref_pdf_b64}");
+    const bytes = new Uint8Array(binStr.length);
+    for (let i = 0; i < binStr.length; i += 1) bytes[i] = binStr.charCodeAt(i);
+    const pdfText = await window.Invoice2SheetPDF.extractTextFromPdfArrayBuffer(bytes.buffer);
+    const parsedPdfStmt = window.Invoice2SheetExtractor.parseBankStatementText(pdfText, "bancolombia.pdf");
+    check(
+      "PdfJs_extracts_bank_statement_and_tieout",
+      parsedPdfStmt.currency === "COP" &&
+        parsedPdfStmt.openingBalance === 1000000 &&
+        parsedPdfStmt.closingBalance === 1300000 &&
+        parsedPdfStmt.rows.length === 2 &&
+        parsedPdfStmt.rows[0].credit === 500000 &&
+        parsedPdfStmt.rows[1].debit === 200000,
+      JSON.stringify(parsedPdfStmt)
+    );
+
+    // 2. Load sample Bancolombia statement via UI & check Reconciliation Tie-Out
+    document.getElementById("loadSampleBtn").click();
+    await wait(50);
+    const stmtRows = window.Invoice2SheetApp.getStatementRows();
+    const rec = window.Invoice2SheetApp.getReconciliation();
+    const recBadge = document.getElementById("reconcileBadge");
+    check(
+      "Statement_reconciles_to_zero_diff",
+      stmtRows.length === 5 &&
+        rec.totalCredits === 1840000 &&
+        rec.totalDebits === 1033400 &&
+        rec.isReconciled === true &&
+        recBadge.classList.contains("is-ok"),
+      JSON.stringify(rec)
+    );
+
+    // 3. Verify free export cap cannot be bypassed by appending multiple batches
+    const bulkLines = ["2026-12-01  TX 1  $10.00  $990.00"];
+    for (let k = 2; k <= 16; k += 1) {{
+      bulkLines.push("2026-12-" + (k < 10 ? "0" + k : k) + "  TX " + k + "  $10.00");
+    }}
+    const parsedBulk = window.Invoice2SheetExtractor.parseBankStatementText(bulkLines.join("\\n"), "bulk.txt");
+    check("Bulk_parsed_16_rows", parsedBulk.rows.length === 16);
+    check(
+      "Export_gate_blocks_over_15_statement_rows_when_locked",
+      window.Invoice2SheetGate.canExportRows("statements", 16, "standard").ok === false &&
+        window.Invoice2SheetGate.canExportRows("invoices", 6, "standard").ok === false
+    );
+
+    // 4. Activate lifetime key and export QuickBooks 3-Column Bank Feed CSV
+    window.Invoice2SheetGate.activateLocalLicenseKey("I2S-PRO-TEST-01HK");
+    const selectEl = document.getElementById("exportPresetSelect");
+    selectEl.value = "quickbooks";
+    document.getElementById("downloadCsvBtn").click();
+    await wait(40);
+    const qboCsv = await blobs[0]?.text();
+    check(
+      "QuickBooks_3col_bank_feed_csv_exported",
+      filenames.length === 1 &&
+        qboCsv?.includes('"Date","Description","Amount"') &&
+        qboCsv?.includes('"1200000"') &&
+        qboCsv?.includes('"-850000"'),
+      qboCsv
+    );
+  }} catch (err) {{
+    report.errors.push("Exception: " + (err && err.stack ? err.stack : String(err)));
+  }} finally {{
+    URL.createObjectURL = createUrl;
+    HTMLAnchorElement.prototype.click = anchorClick;
+  }}
+
+  report.ok = report.errors.length === 0;
+  const pre = document.createElement("pre");
+  pre.id = "i2sReport";
+  pre.textContent = JSON.stringify(report);
+  document.body.appendChild(pre);
+}});
+"""
+
+
 class Invoice2SheetTestCase(unittest.TestCase):
     def test_security_and_i18n_parity(self) -> None:
         html = (ROOT / "index.html").read_text(encoding="utf-8")
@@ -387,6 +527,11 @@ class Invoice2SheetTestCase(unittest.TestCase):
         rep = self.run_browser_e2e(build_keyboard_runner_js())
         self.assertTrue(rep["ok"], f"Invoice2Sheet keyboard E2E errors:\n{json.dumps(rep, indent=2)}")
         self.assertEqual(len(rep["assertions"]), 12)
+
+    def test_bank_statement_reconciliation_and_pdfjs_in_headless_chrome(self) -> None:
+        rep = self.run_browser_e2e(build_statement_runner_js(make_xref_pdf_b64()))
+        self.assertTrue(rep["ok"], f"Invoice2Sheet statement E2E errors:\n{json.dumps(rep, indent=2)}")
+        self.assertEqual(len(rep["assertions"]), 6)
 
     def test_agent_skill_cli_extracts_real_pdf_and_formats(self) -> None:
         skill_md = (ROOT / "SKILL.md").read_text(encoding="utf-8")

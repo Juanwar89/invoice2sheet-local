@@ -1,8 +1,106 @@
 (function (global) {
   "use strict";
 
-  // Zero-dependency 100% browser-local PDF text extractor.
-  // Supports uncompressed content streams and FlateDecode (zlib) streams via native DecompressionStream.
+  // 100% browser-local PDF text extractor.
+  // Primary engine: bundled Mozilla PDF.js (handles ToUnicode CMaps, PDF 1.5+ ObjStm, and layout coordinates).
+  // Fallback engine: pure-JS FlateDecode (zlib) stream extractor via native DecompressionStream.
+
+  let workerConfigured = false;
+
+  function configurePdfJsWorker() {
+    if (workerConfigured || !global.pdfjsLib || !global.pdfjsLib.GlobalWorkerOptions) return;
+    try {
+      global.pdfjsLib.GlobalWorkerOptions.workerSrc = "./assets/vendor/pdf.worker.min.js";
+      workerConfigured = true;
+    } catch (_err) {
+      // Ignore worker config errors; disableWorker fallback handles restricted environments
+    }
+  }
+
+  function reconstructLinesFromItems(items) {
+    if (!Array.isArray(items) || items.length === 0) return "";
+    const positioned = [];
+    for (let i = 0; i < items.length; i += 1) {
+      const it = items[i];
+      if (!it || typeof it.str !== "string") continue;
+      const text = it.str.replace(/\s+/g, " ").trim();
+      if (!text) continue;
+      const tr = Array.isArray(it.transform) ? it.transform : [1, 0, 0, 1, 0, 0];
+      const x = Number(tr[4]) || 0;
+      const y = Number(tr[5]) || 0;
+      const w = Number(it.width) || 0;
+      positioned.push({ text, x, y, w });
+    }
+    if (positioned.length === 0) return "";
+
+    positioned.sort((a, b) => {
+      if (Math.abs(b.y - a.y) > 2.8) return b.y - a.y;
+      return a.x - b.x;
+    });
+
+    const rows = [];
+    for (let i = 0; i < positioned.length; i += 1) {
+      const item = positioned[i];
+      const lastRow = rows[rows.length - 1];
+      if (lastRow && Math.abs(lastRow.y - item.y) <= 2.8) {
+        lastRow.items.push(item);
+      } else {
+        rows.push({ y: item.y, items: [item] });
+      }
+    }
+
+    const lines = [];
+    for (let r = 0; r < rows.length; r += 1) {
+      const rowItems = rows[r].items.sort((a, b) => a.x - b.x);
+      let line = "";
+      let prevEnd = null;
+      for (let k = 0; k < rowItems.length; k += 1) {
+        const cur = rowItems[k];
+        if (!line) {
+          line = cur.text;
+        } else {
+          const gap = prevEnd !== null ? cur.x - prevEnd : 4;
+          line += (gap > 12 ? "  " : " ") + cur.text;
+        }
+        prevEnd = cur.x + cur.w;
+      }
+      if (line.trim()) lines.push(line.trim());
+    }
+    return lines.join("\n");
+  }
+
+  async function extractWithPdfJs(bytes) {
+    if (!global.pdfjsLib || typeof global.pdfjsLib.getDocument !== "function") {
+      return "";
+    }
+    configurePdfJsWorker();
+    const attempts = [
+      { data: bytes.slice(), disableWorker: true, isEvalSupported: false, useSystemFonts: true, verbosity: 0 }
+    ];
+    for (let a = 0; a < attempts.length; a += 1) {
+      let doc = null;
+      try {
+        const task = global.pdfjsLib.getDocument(attempts[a]);
+        doc = await task.promise;
+        const pageTexts = [];
+        for (let p = 1; p <= doc.numPages; p += 1) {
+          const page = await doc.getPage(p);
+          const content = await page.getTextContent({ normalizeWhitespace: false });
+          const txt = reconstructLinesFromItems(content && content.items);
+          if (txt) pageTexts.push(txt);
+        }
+        const joined = pageTexts.join("\n").trim();
+        if (joined) return joined;
+      } catch (_err) {
+        // Retry without worker or fall back to FlateDecode stream parser
+      } finally {
+        if (doc && typeof doc.destroy === "function") {
+          try { await doc.destroy(); } catch (_ignore) {}
+        }
+      }
+    }
+    return "";
+  }
 
   function bytesToLatin1(bytes) {
     let out = "";
@@ -70,7 +168,6 @@
       currentLine = "";
     };
 
-    // Match BT ... ET text blocks
     const btRe = /BT([\s\S]*?)ET/g;
     let blockMatch;
     while ((blockMatch = btRe.exec(streamStr)) !== null) {
@@ -104,7 +201,6 @@
           }
         }
         if (ch === "[") {
-          // TJ array
           let j = i + 1;
           let arrText = "";
           while (j < n && block[j] !== "]") {
@@ -129,7 +225,6 @@
                 continue;
               }
             }
-            // Kerning numbers < -120 usually denote a word space
             const numMatch = block.slice(j).match(/^-?\d+(?:\.\d+)?/);
             if (numMatch) {
               const num = parseFloat(numMatch[0]);
@@ -196,12 +291,10 @@
     return null;
   }
 
-  async function extractTextFromPdfArrayBuffer(arrayBuffer) {
-    const bytes = new Uint8Array(arrayBuffer);
+  async function extractFromRawFlateStreams(bytes) {
     const latin = bytesToLatin1(bytes);
     const extractedParts = [];
 
-    // Locate stream ... endstream blocks
     const streamRe = /stream\r?\n/g;
     let m;
     while ((m = streamRe.exec(latin)) !== null) {
@@ -241,7 +334,6 @@
       streamRe.lastIndex = endIdx + 9;
     }
 
-    // Fallback: direct BT...ET in plain text PDF without stream markers
     if (extractedParts.length === 0 && latin.includes("BT") && latin.includes("ET")) {
       const direct = extractTextFromPdfContentStream(latin);
       if (direct.trim()) extractedParts.push(direct.trim());
@@ -250,8 +342,16 @@
     return extractedParts.join("\n").trim();
   }
 
+  async function extractTextFromPdfArrayBuffer(arrayBuffer) {
+    const bytes = new Uint8Array(arrayBuffer);
+    const pdfJsText = await extractWithPdfJs(bytes);
+    if (pdfJsText) return pdfJsText;
+    return extractFromRawFlateStreams(bytes);
+  }
+
   global.Invoice2SheetPDF = {
     extractTextFromPdfArrayBuffer,
-    extractTextFromPdfContentStream
+    extractTextFromPdfContentStream,
+    reconstructLinesFromItems
   };
 })(globalThis);

@@ -21,9 +21,15 @@
     return n < 10 ? "0" + n : String(n);
   }
 
-  function parseLocalizedAmount(rawStr) {
+  function round2(n) {
+    return Math.round((Number(n) || 0) * 100) / 100;
+  }
+
+  function parseLocalizedAmount(rawStr, allowNegative) {
     if (!rawStr) return null;
-    let s = String(rawStr).replace(/[^\d.,-]/g, "").trim();
+    const raw = String(rawStr).trim();
+    const isNeg = /^\(.*\)$/.test(raw) || /^-/.test(raw) || /-$/.test(raw);
+    let s = raw.replace(/[^\d.,]/g, "").trim();
     if (!s || !/\d/.test(s)) return null;
 
     const lastDot = s.lastIndexOf(".");
@@ -53,8 +59,10 @@
     }
 
     const val = parseFloat(s);
-    if (!Number.isFinite(val) || val < 0) return null;
-    return Math.round(val * 100) / 100;
+    if (!Number.isFinite(val)) return null;
+    const signed = isNeg ? -val : val;
+    if (!allowNegative && signed < 0) return null;
+    return round2(signed);
   }
 
   const PERU_RUC = /\bRUC\s*[:#-]?\s*([12]0\d{9})\b/i;
@@ -62,7 +70,7 @@
 
   function detectCurrency(text) {
     const upper = String(text || "").toUpperCase();
-    if (/\bCOP\b|PESOS COLOMBIANOS|\bNIT\b/.test(upper)) return "COP";
+    if (/\bCOP\b|PESOS COLOMBIANOS|\bNIT\b|\bBANCOLOMBIA\b|\bDAVIVIENDA\b|\bNEQUI\b|\bGMF\b/.test(upper)) return "COP";
     if (/\bEUR\b|€/.test(upper)) return "EUR";
     if (/\bMXN\b|\bRFC\b/.test(upper)) return "MXN";
     if (/\bCLP\b|\bRUT\b/.test(upper)) return "CLP";
@@ -77,21 +85,17 @@
 
   function extractDate(text) {
     const s = String(text || "");
-    // YYYY-MM-DD or YYYY/MM/DD
     let m = s.match(/\b(20\d{2})[-/](0?[1-9]|1[0-2])[-/](0?[1-9]|[12]\d|3[01])\b/);
     if (m) return m[1] + "-" + pad2(m[2]) + "-" + pad2(m[3]);
 
-    // DD/MM/YYYY or DD-MM-YYYY
     m = s.match(/\b(0?[1-9]|[12]\d|3[01])[-/](0?[1-9]|1[0-2])[-/](20\d{2})\b/);
     if (m) return m[3] + "-" + pad2(m[2]) + "-" + pad2(m[1]);
 
-    // Dec 09, 2026 / December 9, 2026
     m = s.match(/\b([A-Za-z]{3,10})\.?\s+(0?[1-9]|[12]\d|3[01]),?\s+(20\d{2})\b/);
     if (m && MONTH_MAP[m[1].toLowerCase()]) {
       return m[3] + "-" + MONTH_MAP[m[1].toLowerCase()] + "-" + pad2(m[2]);
     }
 
-    // 9 dic 2026 / 09 de diciembre de 2026
     m = s.match(/\b(0?[1-9]|[12]\d|3[01])\s+(?:de\s+)?([A-Za-z]{3,10})\.?\s+(?:de\s+)?(20\d{2})\b/i);
     if (m && MONTH_MAP[m[2].toLowerCase()]) {
       return m[3] + "-" + MONTH_MAP[m[2].toLowerCase()] + "-" + pad2(m[1]);
@@ -158,7 +162,6 @@
       const line = lines[i];
       if (!labelRegex.test(line)) continue;
       if (excludeRegex && excludeRegex.test(line)) continue;
-      // A tax rate alone (e.g. "IGV 18%") is not an amount.
       const withoutRates = line.replace(/\d+(?:[.,]\d+)?\s*%/g, "");
       const numMatches = withoutRates.match(/(?:US\$|\$|€|£|COP|USD|EUR|MXN|CLP|PEN)?\s*\d[\d.,]{0,16}/g);
       if (numMatches && numMatches.length > 0) {
@@ -196,15 +199,14 @@
     );
 
     if (total === null && subtotal !== null) {
-      total = Math.round((subtotal + (tax || 0)) * 100) / 100;
+      total = round2(subtotal + (tax || 0));
     }
     if (subtotal === null && total !== null && tax !== null && total >= tax) {
-      subtotal = Math.round((total - tax) * 100) / 100;
+      subtotal = round2(total - tax);
     }
     if (total === null) {
-      // Fallback: largest monetary amount detected in text
       const allMoney = text.match(/(?:\$|€|£|COP|USD|EUR|MXN|CLP)\s*\d[\d.,]{1,16}/g) || [];
-      const nums = allMoney.map(parseLocalizedAmount).filter((v) => v !== null);
+      const nums = allMoney.map((m) => parseLocalizedAmount(m, false)).filter((v) => v !== null);
       if (nums.length > 0) {
         total = Math.max.apply(null, nums);
       }
@@ -240,6 +242,198 @@
       .map((c) => c.trim())
       .filter(Boolean);
     return chunks.length > 0 ? chunks : [clean];
+  }
+
+  // --- Bank Statement Parser & Mathematical Reconciliation Engine ---
+
+  function extractStatementYear(text) {
+    const m = String(text || "").match(/\b(20\d{2})\b/);
+    return m ? m[1] : String(new Date().getFullYear());
+  }
+
+  function extractSignedLabeledBalance(lines, labelRegex) {
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (!labelRegex.test(line)) continue;
+      const matches = line.match(/[+-]?\s*\(?(?:US\$|\$|€|£|COP|USD|EUR|MXN|CLP)?\s*\d[\d.,]{0,18}\)?-?/g);
+      if (matches && matches.length > 0) {
+        const val = parseLocalizedAmount(matches[matches.length - 1], true);
+        if (val !== null) return val;
+      }
+    }
+    return null;
+  }
+
+  function normalizeTxDate(rawLine, defaultYear, dayFirst) {
+    let m = rawLine.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})\b/);
+    if (m) return { iso: m[1] + "-" + pad2(m[2]) + "-" + pad2(m[3]), rest: rawLine.slice(m[0].length).trim() };
+
+    m = rawLine.match(/^(\d{1,2})[-/](\d{1,2})[-/](20\d{2}|\d{2})\b/);
+    if (m) {
+      const a = parseInt(m[1], 10);
+      const b = parseInt(m[2], 10);
+      const yr = m[3].length === 2 ? "20" + m[3] : m[3];
+      const useDayFirst = a > 12 ? true : b > 12 ? false : dayFirst;
+      const day = useDayFirst ? a : b;
+      const mon = useDayFirst ? b : a;
+      if (mon >= 1 && mon <= 12 && day >= 1 && day <= 31) {
+        return { iso: yr + "-" + pad2(mon) + "-" + pad2(day), rest: rawLine.slice(m[0].length).trim() };
+      }
+    }
+
+    m = rawLine.match(/^(\d{1,2})[-/](\d{1,2})\b/);
+    if (m) {
+      const a = parseInt(m[1], 10);
+      const b = parseInt(m[2], 10);
+      const useDayFirst = a > 12 ? true : b > 12 ? false : dayFirst;
+      const day = useDayFirst ? a : b;
+      const mon = useDayFirst ? b : a;
+      if (mon >= 1 && mon <= 12 && day >= 1 && day <= 31) {
+        return { iso: defaultYear + "-" + pad2(mon) + "-" + pad2(day), rest: rawLine.slice(m[0].length).trim() };
+      }
+    }
+
+    m = rawLine.match(/^(\d{1,2})\s+([A-Za-z]{3,9})\b\.?/);
+    if (m && MONTH_MAP[m[2].toLowerCase()]) {
+      return { iso: defaultYear + "-" + MONTH_MAP[m[2].toLowerCase()] + "-" + pad2(m[1]), rest: rawLine.slice(m[0].length).trim() };
+    }
+
+    m = rawLine.match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2})\b/);
+    if (m && MONTH_MAP[m[1].toLowerCase()]) {
+      return { iso: defaultYear + "-" + MONTH_MAP[m[1].toLowerCase()] + "-" + pad2(m[2]), rest: rawLine.slice(m[0].length).trim() };
+    }
+
+    return null;
+  }
+
+  const CREDIT_KW = /\b(abono|consignaci[oó]n|n[oó]mina|reembolso|devoluci[oó]n|inter[eé]s|rendimiento|transferencia\s+recibida|pago\s+recibido|deposit|credit|payroll|refund|interest|ach\s+credit|wire\s+in|stripe\s+payout|credito)\b/i;
+  const DEBIT_KW = /\b(retiro|compra|pago|comisi[oó]n|gmf|4x1000|cuota|transferencia\s+enviada|cargo|d[eé]bito|debito|withdrawal|debit|fee|charge|pos|atm|purchase|ach\s+debit|wire\s+out|check\s*#?)\b/i;
+
+  function parseBankStatementText(rawText, sourceName) {
+    const text = String(rawText || "").replace(/\r\n/g, "\n").trim();
+    const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+    const currency = detectCurrency(text);
+    const dayFirst = currency === "COP" || currency === "EUR" || currency === "MXN" || currency === "CLP" || currency === "PEN";
+    const defaultYear = extractStatementYear(text);
+
+    const openingBalance = extractSignedLabeledBalance(
+      lines,
+      /\b(opening\s+balance|beginning\s+balance|previous\s+balance|starting\s+balance|saldo\s+anterior|saldo\s+inicial)\b/i
+    );
+    const closingBalance = extractSignedLabeledBalance(
+      lines,
+      /\b(closing\s+balance|ending\s+balance|new\s+balance|current\s+balance|saldo\s+final|nuevo\s+saldo|saldo\s+actual)\b/i
+    );
+
+    const skipLineRe = /^(fecha|date|descripci[oó]n|description|saldo\s+(?:anterior|inicial|final|actual)|opening\s+balance|ending\s+balance|closing\s+balance|total\s+(?:debits|credits|cargos|abonos)|page\s+\d|p[aá]gina\s+\d)/i;
+    const moneyTokenRe = /(?:^|\s)([+-]?\s*\(?(?:US\$|\$|€|£|COP|USD|EUR|MXN|CLP)?\s*(?:\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d{1,2})?\)?-?)(?=\s|$)/g;
+
+    const rows = [];
+    let prevBalance = openingBalance;
+
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (skipLineRe.test(line)) continue;
+      const dateInfo = normalizeTxDate(line, defaultYear, dayFirst);
+      if (!dateInfo) continue;
+
+      const rest = dateInfo.rest;
+      const tokens = [];
+      let tm;
+      moneyTokenRe.lastIndex = 0;
+      while ((tm = moneyTokenRe.exec(rest)) !== null) {
+        const rawTok = tm[1].trim();
+        const hasDecimalOrSep = /[.,$€£+-]|\(|\)/.test(rawTok);
+        if (!hasDecimalOrSep) continue;
+        const val = parseLocalizedAmount(rawTok, true);
+        if (val !== null) {
+          tokens.push({ raw: rawTok, val: val, index: tm.index });
+        }
+      }
+      if (tokens.length === 0) continue;
+
+      // Keep trailing numeric columns (amount or amount + running balance)
+      const firstAmtIdx = tokens.length >= 2 ? tokens[tokens.length - 2].index : tokens[0].index;
+      let descPart = rest.slice(0, firstAmtIdx).replace(/\s+/g, " ").trim();
+      let reference = "";
+      const refMatch = descPart.match(/(?:\bREF[:#-]?\s*|\bCHQ[:#-]?\s*|\s)(\d{4,10})$/i);
+      if (refMatch) {
+        reference = refMatch[1];
+        descPart = descPart.slice(0, descPart.length - refMatch[0].length).trim();
+      }
+      if (!descPart) descPart = "Bank Transaction";
+
+      let amountToken = tokens[tokens.length - 1];
+      let balance = null;
+      if (tokens.length >= 2) {
+        amountToken = tokens[tokens.length - 2];
+        balance = tokens[tokens.length - 1].val;
+      }
+
+      const absAmt = Math.abs(amountToken.val);
+      let isCredit = false;
+      const rawLower = amountToken.raw.toLowerCase();
+
+      if (amountToken.val < 0 || /^\(.*\)$/.test(amountToken.raw) || /-$/.test(rawLower)) {
+        isCredit = false;
+      } else if (/^\+/.test(amountToken.raw)) {
+        isCredit = true;
+      } else if (prevBalance !== null && balance !== null && Math.abs(Math.abs(balance - prevBalance) - absAmt) < 0.05) {
+        isCredit = balance > prevBalance;
+      } else if (CREDIT_KW.test(descPart) && !DEBIT_KW.test(descPart)) {
+        isCredit = true;
+      } else {
+        isCredit = false;
+      }
+
+      if (balance !== null) prevBalance = balance;
+
+      rows.push({
+        id: "tx_" + Math.random().toString(36).slice(2, 9),
+        source: sourceName || "Bank Statement",
+        date: dateInfo.iso,
+        description: descPart,
+        reference: reference,
+        currency: currency,
+        debit: isCredit ? 0 : round2(absAmt),
+        credit: isCredit ? round2(absAmt) : 0,
+        balance: balance !== null ? round2(balance) : 0,
+        hasBalance: balance !== null
+      });
+    }
+
+    return {
+      currency: currency,
+      openingBalance: openingBalance,
+      closingBalance: closingBalance,
+      rows: rows
+    };
+  }
+
+  function computeStatementReconciliation(rows, openingBalance, closingBalance) {
+    let totalDebits = 0;
+    let totalCredits = 0;
+    (rows || []).forEach((r) => {
+      totalDebits += Number(r.debit) || 0;
+      totalCredits += Number(r.credit) || 0;
+    });
+    totalDebits = round2(totalDebits);
+    totalCredits = round2(totalCredits);
+    const netChange = round2(totalCredits - totalDebits);
+    const hasOpening = openingBalance !== null && openingBalance !== undefined && Number.isFinite(Number(openingBalance));
+    const hasClosing = closingBalance !== null && closingBalance !== undefined && Number.isFinite(Number(closingBalance));
+    const expectedClosing = hasOpening ? round2(Number(openingBalance) + netChange) : null;
+    const difference = hasOpening && hasClosing ? round2(Number(closingBalance) - expectedClosing) : null;
+    const isReconciled = difference !== null && Math.abs(difference) < 0.01;
+
+    return {
+      totalDebits,
+      totalCredits,
+      netChange,
+      expectedClosing,
+      difference,
+      isReconciled
+    };
   }
 
   function escapeCsvCell(val) {
@@ -294,52 +488,112 @@
     return "\uFEFF" + lines.join("\r\n");
   }
 
+  function buildStatementCsv(rows, preset) {
+    const mode = preset || "standard";
+    const lines = [];
+
+    if (mode === "quickbooks") {
+      // Official QuickBooks Online 3-Column Bank Feed CSV format (Date, Description, Amount)
+      lines.push(["Date", "Description", "Amount"].map(escapeCsvCell).join(","));
+      rows.forEach((r) => {
+        const net = round2((Number(r.credit) || 0) - (Number(r.debit) || 0));
+        lines.push([r.date, r.description, net].map(escapeCsvCell).join(","));
+      });
+    } else if (mode === "siigo_alegra") {
+      lines.push(
+        ["Fecha", "Concepto", "Referencia", "Moneda", "Debito", "Credito", "Saldo", "Origen"]
+          .map(escapeCsvCell)
+          .join(",")
+      );
+      rows.forEach((r) => {
+        lines.push(
+          [r.date, r.description, r.reference, r.currency, r.debit, r.credit, r.balance, r.source]
+            .map(escapeCsvCell)
+            .join(",")
+        );
+      });
+    } else {
+      lines.push(
+        ["Date", "Description", "Reference", "Currency", "Debit", "Credit", "Balance", "Source"]
+          .map(escapeCsvCell)
+          .join(",")
+      );
+      rows.forEach((r) => {
+        lines.push(
+          [r.date, r.description, r.reference, r.currency, r.debit, r.credit, r.balance, r.source]
+            .map(escapeCsvCell)
+            .join(",")
+        );
+      });
+    }
+
+    return "\uFEFF" + lines.join("\r\n");
+  }
+
   const SAMPLE_INVOICES = [
     {
       name: "cloudhost-inv-2026-104.pdf",
       text: [
         "CloudHost Infrastructure LLC",
-        "EIN: 84-2910442",
+        "EIN: 84-3910221",
         "Invoice Number: INV-2026-104",
-        "Date: Dec 04, 2026",
-        "Dedicated Compute & Bandwidth Plan",
+        "Date: 2026-12-04",
         "Subtotal: $1,150.00",
-        "Sales Tax (8%): $92.00",
+        "Sales Tax: $92.00",
         "Total Due: $1,242.00 USD"
       ].join("\n")
     },
     {
-      name: "ferreteria-caqueta-FE8841.pdf",
+      name: "dian-colombia-fe-8841.pdf",
       text: [
-        "Ferretería Industrial del Sur S.A.S.",
+        "Razon Social: Suministros Andinos SAS",
         "NIT: 901.442.810-3",
-        "Factura Electrónica No: FE-8841",
-        "Fecha: 08/12/2026",
-        "Materiales y herramientas varias",
-        "Subtotal: $ 378.151 COP",
-        "IVA 19%: $ 71.849 COP",
-        "Valor Total: $ 450.000 COP"
+        "Factura Electronica: FE-8841",
+        "Fecha: 06/12/2026",
+        "Subtotal: $ 378.151",
+        "IVA 19%: $ 71.849",
+        "Total a pagar: $ 450.000 COP"
       ].join("\n")
     },
     {
-      name: "design-studio-eu-992.txt",
+      name: "eu-consulting-2026-19.pdf",
       text: [
-        "Vendor: Nordik UI Studio GmbH",
-        "VAT: DE294810221",
-        "Invoice #INV-992",
-        "Date: 2026-12-01",
+        "Nordic Design Studio GmbH",
+        "VAT: DE298114502",
+        "Invoice #EU-2026-19",
+        "Date: Dec 08, 2026",
         "Subtotal: 800,00 EUR",
         "VAT 19%: 152,00 EUR",
-        "Grand Total: 952,00 EUR"
+        "Total: 952,00 EUR"
       ].join("\n")
     }
   ];
 
+  const SAMPLE_STATEMENT = {
+    name: "bancolombia-extracto-2026-12.pdf",
+    text: [
+      "Bancolombia Extracto Cuenta Corriente COP",
+      "Saldo Anterior: $ 2.500.000",
+      "2026-12-02  ABONO TRANSFERENCIA CLIENTE 1042  $ 1.200.000  $ 3.700.000",
+      "2026-12-04  PAGO ARRIENDO LOCAL CENTRO 8821  $ 850.000  $ 2.850.000",
+      "2026-12-06  COMPRA CLOUD HOSTING AWS 3319  $ 180.000  $ 2.670.000",
+      "2026-12-06  COBRO GMF 4X1000  $ 3.400  $ 2.666.600",
+      "2026-12-09  CONSIGNACION CLIENTE ANDINO 4402  $ 640.000  $ 3.306.600",
+      "Saldo Final: $ 3.306.600"
+    ].join("\n")
+  };
+
   global.Invoice2SheetExtractor = {
     parseLocalizedAmount,
+    detectCurrency,
+    extractDate,
     parseInvoiceText,
     splitMultiInvoiceText,
+    parseBankStatementText,
+    computeStatementReconciliation,
     buildCsv,
-    SAMPLE_INVOICES
+    buildStatementCsv,
+    SAMPLE_INVOICES,
+    SAMPLE_STATEMENT
   };
 })(globalThis);

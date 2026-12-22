@@ -308,6 +308,22 @@
 
   const CREDIT_KW = /\b(abono|consignaci[oó]n|n[oó]mina|reembolso|devoluci[oó]n|inter[eé]s|rendimiento|transferencia\s+recibida|pago\s+recibido|deposit|credit|payroll|refund|interest|ach\s+credit|wire\s+in|stripe\s+payout|credito)\b/i;
   const DEBIT_KW = /\b(retiro|compra|pago|comisi[oó]n|gmf|4x1000|cuota|transferencia\s+enviada|cargo|d[eé]bito|debito|withdrawal|debit|fee|charge|pos|atm|purchase|ach\s+debit|wire\s+out|check\s*#?)\b/i;
+  const SECTION_CREDIT_RE = /\b(deposits?\s+and\s+(?:other\s+)?additions?|credits?\s+and\s+deposits?|other\s+credits?|abonos?\s+y\s+consignaciones?|ingresos?)\b/i;
+  const SECTION_DEBIT_RE = /\b((?:atm\s*&\s*debit\s*card\s*)?withdrawals?(?:\s+and\s+debits?)?|electronic\s+withdrawals?|checks?\s+paid|fees?\s*(?:and\s+charges?)?|other\s+debits?|retiros?\s+y\s+pagos?|cargos?|egresos?)\b/i;
+
+  function looksLikeBankStatement(rawText) {
+    const text = String(rawText || "");
+    if (!text.trim()) return false;
+    const hasStatementHeader = /\b(opening\s+balance|beginning\s+balance|previous\s+balance|ending\s+balance|closing\s+balance|saldo\s+anterior|saldo\s+inicial|saldo\s+final|extracto|bank\s+statement|account\s+summary|deposits?\s+and\s+(?:other\s+)?additions?)\b/i.test(text);
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    let datedTxLines = 0;
+    for (let i = 0; i < lines.length; i += 1) {
+      if (normalizeTxDate(lines[i], "2026", true) && /\d[.,]\d{2,3}/.test(lines[i])) {
+        datedTxLines += 1;
+      }
+    }
+    return hasStatementHeader ? datedTxLines >= 1 : datedTxLines >= 3;
+  }
 
   function parseBankStatementText(rawText, sourceName) {
     const text = String(rawText || "").replace(/\r\n/g, "\n").trim();
@@ -325,14 +341,23 @@
       /\b(closing\s+balance|ending\s+balance|new\s+balance|current\s+balance|saldo\s+final|nuevo\s+saldo|saldo\s+actual)\b/i
     );
 
-    const skipLineRe = /^(fecha|date|descripci[oó]n|description|saldo\s+(?:anterior|inicial|final|actual)|opening\s+balance|ending\s+balance|closing\s+balance|total\s+(?:debits|credits|cargos|abonos)|page\s+\d|p[aá]gina\s+\d)/i;
-    const moneyTokenRe = /(?:^|\s)([+-]?\s*\(?(?:US\$|\$|€|£|COP|USD|EUR|MXN|CLP)?\s*(?:\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d{1,2})?\)?-?)(?=\s|$)/g;
+    const skipLineRe = /^(fecha|date|descripci[oó]n|description|saldo\s+(?:anterior|inicial|final|actual)|opening\s+balance|beginning\s+balance|ending\s+balance|closing\s+balance|total\s+(?:debits|credits|cargos|abonos|deposits|withdrawals)|page\s+\d|p[aá]gina\s+\d)/i;
+    const moneyTokenRe = /(?:^|\s)([+-]?\s*\(?(?:US\$|\$|€|£|COP|USD|EUR|MXN|CLP)?\s*(?:\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d{1,2})?\)?-?(?:\s*(?:CR|DB))?)(?=\s|$)/gi;
 
     const rows = [];
     let prevBalance = openingBalance;
+    let currentSection = null;
 
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i];
+      if (SECTION_CREDIT_RE.test(line) && !normalizeTxDate(line, defaultYear, dayFirst)) {
+        currentSection = "credit";
+        continue;
+      }
+      if (SECTION_DEBIT_RE.test(line) && !normalizeTxDate(line, defaultYear, dayFirst)) {
+        currentSection = "debit";
+        continue;
+      }
       if (skipLineRe.test(line)) continue;
       const dateInfo = normalizeTxDate(line, defaultYear, dayFirst);
       if (!dateInfo) continue;
@@ -343,7 +368,7 @@
       moneyTokenRe.lastIndex = 0;
       while ((tm = moneyTokenRe.exec(rest)) !== null) {
         const rawTok = tm[1].trim();
-        const hasDecimalOrSep = /[.,$€£+-]|\(|\)/.test(rawTok);
+        const hasDecimalOrSep = /[.,$€£+-]|\(|\)|\b(?:CR|DB)\b/i.test(rawTok);
         if (!hasDecimalOrSep) continue;
         const val = parseLocalizedAmount(rawTok, true);
         if (val !== null) {
@@ -352,8 +377,25 @@
       }
       if (tokens.length === 0) continue;
 
-      // Keep trailing numeric columns (amount or amount + running balance)
-      const firstAmtIdx = tokens.length >= 2 ? tokens[tokens.length - 2].index : tokens[0].index;
+      const lastTok = tokens[tokens.length - 1];
+      const prevTok = tokens.length >= 2 ? tokens[tokens.length - 2] : null;
+      const lastLooksSignedOnly =
+        prevTok !== null &&
+        prevBalance === null &&
+        openingBalance === null &&
+        closingBalance === null &&
+        (lastTok.val < 0 || /^\(.*\)$/.test(lastTok.raw) || /\b(?:CR|DB)\b/i.test(lastTok.raw)) &&
+        !/[+-]|\(|\)|\b(?:CR|DB)\b/i.test(prevTok.raw);
+
+      let amountToken = lastTok;
+      let balance = null;
+      let firstAmtIdx = lastTok.index;
+      if (tokens.length >= 2 && !lastLooksSignedOnly) {
+        amountToken = prevTok;
+        balance = lastTok.val;
+        firstAmtIdx = prevTok.index;
+      }
+
       let descPart = rest.slice(0, firstAmtIdx).replace(/\s+/g, " ").trim();
       let reference = "";
       const refMatch = descPart.match(/(?:\bREF[:#-]?\s*|\bCHQ[:#-]?\s*|\s)(\d{4,10})$/i);
@@ -363,23 +405,18 @@
       }
       if (!descPart) descPart = "Bank Transaction";
 
-      let amountToken = tokens[tokens.length - 1];
-      let balance = null;
-      if (tokens.length >= 2) {
-        amountToken = tokens[tokens.length - 2];
-        balance = tokens[tokens.length - 1].val;
-      }
-
       const absAmt = Math.abs(amountToken.val);
       let isCredit = false;
       const rawLower = amountToken.raw.toLowerCase();
 
-      if (amountToken.val < 0 || /^\(.*\)$/.test(amountToken.raw) || /-$/.test(rawLower)) {
-        isCredit = false;
-      } else if (/^\+/.test(amountToken.raw)) {
+      if (/\bcr\b/.test(rawLower) || /^\+/.test(amountToken.raw)) {
         isCredit = true;
+      } else if (/\bdb\b/.test(rawLower) || amountToken.val < 0 || /^\(.*\)$/.test(amountToken.raw) || /-$/.test(rawLower)) {
+        isCredit = false;
       } else if (prevBalance !== null && balance !== null && Math.abs(Math.abs(balance - prevBalance) - absAmt) < 0.05) {
         isCredit = balance > prevBalance;
+      } else if (currentSection !== null) {
+        isCredit = currentSection === "credit";
       } else if (CREDIT_KW.test(descPart) && !DEBIT_KW.test(descPart)) {
         isCredit = true;
       } else {
@@ -589,6 +626,7 @@
     extractDate,
     parseInvoiceText,
     splitMultiInvoiceText,
+    looksLikeBankStatement,
     parseBankStatementText,
     computeStatementReconciliation,
     buildCsv,

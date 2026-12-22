@@ -73,7 +73,8 @@
       batchCappedToast: "Free mode processes 5 files per drop. Unlock $9 lifetime Pro for unlimited drops.",
       feedbackPrompt: "Useful for your workflow?",
       starCta: "★ Star on GitHub",
-      reportFormatCta: "Report unparsed PDF / Feedback"
+      reportFormatCta: "Report unparsed PDF / Feedback",
+      autoSwitchedStatement: "Bank statement detected — switched to Bank Statements mode"
     },
     es: {
       privacyBadge: "Motor local PDF.js · tus archivos no salen del PC",
@@ -142,7 +143,8 @@
       batchCappedToast: "El modo gratis procesa 5 archivos por lote. Pro ($9 pago único) habilita lotes ilimitados.",
       feedbackPrompt: "¿Te sirvió la extracción?",
       starCta: "★ Dar estrella en GitHub",
-      reportFormatCta: "Reportar PDF no leído / Dejar comentario"
+      reportFormatCta: "Reportar PDF no leído / Dejar comentario",
+      autoSwitchedStatement: "Extracto bancario detectado — cambiado a modo Extractos"
     }
   };
 
@@ -533,6 +535,7 @@
     }
 
     let added = 0;
+    let autoSwitched = false;
     for (let i = 0; i < toProcess.length; i += 1) {
       const file = toProcess[i];
       const lower = (file.name || "").toLowerCase();
@@ -542,6 +545,14 @@
         rawText = await PDF.extractTextFromPdfArrayBuffer(buf);
       } else {
         rawText = await file.text();
+      }
+
+      if (state.mode === "invoices" && rawText && Ext.looksLikeBankStatement(rawText)) {
+        const probe = Ext.parseBankStatementText(rawText, file.name);
+        if (probe.rows.length >= 2) {
+          setMode("statements");
+          autoSwitched = true;
+        }
       }
 
       if (state.mode === "statements") {
@@ -569,7 +580,9 @@
 
     renderTable();
     showToast(
-      state.lang === "es"
+      autoSwitched
+        ? tr("autoSwitchedStatement") + " (" + added + ")"
+        : state.lang === "es"
         ? added + (state.mode === "statements" ? " movimiento(s) extraídos" : " factura(s) procesadas")
         : added + (state.mode === "statements" ? " transaction(s) extracted" : " invoice(s) extracted")
     );
@@ -591,6 +604,18 @@
     const input = byId("pasteInput");
     const raw = String(input.value || "").trim();
     if (!raw) return;
+
+    if (state.mode === "invoices" && Ext.looksLikeBankStatement(raw)) {
+      const probe = Ext.parseBankStatementText(raw, "Pasted Statement");
+      if (probe.rows.length >= 2) {
+        setMode("statements");
+        const count = appendStatementText(raw, "Pasted Statement");
+        input.value = "";
+        renderTable();
+        showToast(tr("autoSwitchedStatement") + " (" + count + ")");
+        return;
+      }
+    }
 
     if (state.mode === "statements") {
       const count = appendStatementText(raw, "Pasted Statement");
@@ -738,6 +763,12 @@
     byId("downloadJsonBtn").addEventListener("click", () => {
       const rows = activeRows();
       if (rows.length === 0) return;
+      const gateCheck = Gate.canExportRows(state.mode, rows.length, "standard");
+      if (!gateCheck.ok) {
+        showToast(tr("exportCapToast"));
+        byId("proModal").classList.remove("is-hidden");
+        return;
+      }
       const day = new Date().toISOString().slice(0, 10);
       const prefix = state.mode === "statements" ? "statements-" : "invoices-";
       downloadBlob(

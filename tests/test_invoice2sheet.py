@@ -394,7 +394,7 @@ window.addEventListener("DOMContentLoaded", async () => {{
       JSON.stringify(rec)
     );
 
-    // 3. Verify free export cap cannot be bypassed by appending multiple batches
+    // 3. Verify free export cap cannot be bypassed via JSON or appending batches
     const bulkLines = ["2026-12-01  TX 1  $10.00  $990.00"];
     for (let k = 2; k <= 16; k += 1) {{
       bulkLines.push("2026-12-" + (k < 10 ? "0" + k : k) + "  TX " + k + "  $10.00");
@@ -405,6 +405,46 @@ window.addEventListener("DOMContentLoaded", async () => {{
       "Export_gate_blocks_over_15_statement_rows_when_locked",
       window.Invoice2SheetGate.canExportRows("statements", 16, "standard").ok === false &&
         window.Invoice2SheetGate.canExportRows("invoices", 6, "standard").ok === false
+    );
+
+    // 3b. JSON button enforces free row cap and opens Pro modal when locked (>15 statement rows)
+    document.getElementById("pasteInput").value = bulkLines.join("\\n");
+    document.getElementById("parsePasteBtn").click();
+    await wait(30);
+    document.getElementById("downloadJsonBtn").click();
+    await wait(30);
+    check(
+      "Json_export_blocked_over_15_rows_when_locked",
+      !document.getElementById("proModal").classList.contains("is-hidden") && filenames.length === 0
+    );
+    document.getElementById("closeProModalBtn").click();
+
+    // 3c. US Chase/BofA section-based statement & auto-detect mode switch from Invoices mode
+    document.getElementById("clearAllBtn").click();
+    document.getElementById("modeInvoicesBtn").click();
+    await wait(20);
+    const chaseStmt = [
+      "JPMorgan Chase Bank Statement 2026",
+      "Beginning Balance: $1,000.00",
+      "DEPOSITS AND ADDITIONS",
+      "12/03  ZELLE PAYMENT FROM CLIENT  $500.00",
+      "ATM & DEBIT CARD WITHDRAWALS",
+      "12/05  CARD PURCHASE OFFICE DEPOT  $125.50",
+      "Ending Balance: $1,374.50"
+    ].join("\\n");
+    document.getElementById("pasteInput").value = chaseStmt;
+    document.getElementById("parsePasteBtn").click();
+    await wait(30);
+    const autoRec = window.Invoice2SheetApp.getReconciliation();
+    const autoRows = window.Invoice2SheetApp.getStatementRows();
+    check(
+      "Auto_detects_statement_and_reconciles_US_sections",
+      document.getElementById("modeStatementsBtn").classList.contains("is-active") &&
+        autoRows.length === 2 &&
+        autoRows[0].credit === 500 &&
+        autoRows[1].debit === 125.5 &&
+        autoRec.isReconciled === true,
+      JSON.stringify({{ rows: autoRows, rec: autoRec }})
     );
 
     // 4. Activate lifetime key and export QuickBooks 3-Column Bank Feed CSV
@@ -418,8 +458,8 @@ window.addEventListener("DOMContentLoaded", async () => {{
       "QuickBooks_3col_bank_feed_csv_exported",
       filenames.length === 1 &&
         qboCsv?.includes('"Date","Description","Amount"') &&
-        qboCsv?.includes('"1200000"') &&
-        qboCsv?.includes('"-850000"'),
+        qboCsv?.includes('"500"') &&
+        qboCsv?.includes('"-125.5"'),
       qboCsv
     );
   }} catch (err) {{
@@ -531,7 +571,7 @@ class Invoice2SheetTestCase(unittest.TestCase):
     def test_bank_statement_reconciliation_and_pdfjs_in_headless_chrome(self) -> None:
         rep = self.run_browser_e2e(build_statement_runner_js(make_xref_pdf_b64()))
         self.assertTrue(rep["ok"], f"Invoice2Sheet statement E2E errors:\n{json.dumps(rep, indent=2)}")
-        self.assertEqual(len(rep["assertions"]), 6)
+        self.assertEqual(len(rep["assertions"]), 8)
 
     def test_agent_skill_cli_extracts_real_pdf_and_formats(self) -> None:
         skill_md = (ROOT / "SKILL.md").read_text(encoding="utf-8")

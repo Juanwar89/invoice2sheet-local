@@ -325,7 +325,70 @@
     return hasStatementHeader ? datedTxLines >= 1 : datedTxLines >= 3;
   }
 
-  function parseBankStatementText(rawText, sourceName) {
+  const CATEGORY_RULES = [
+    {
+      category: "Bank Fees & GMF",
+      re: /\b(gmf|4x1000|comisi[oó]n|cuota\s+de\s+manejo|bank\s+fee|monthly\s+fee|overdraft|wire\s+fee|atm\s+fee|interest\s+charge)\b/i
+    },
+    {
+      category: "Software & Cloud",
+      re: /\b(aws|amazon\s+web|google\s+(?:cloud|workspace)|azure|github|openai|anthropic|vercel|cloudflare|notion|figma|slack|zoom|microsoft\s+365|adobe|hosting)\b/i
+    },
+    {
+      category: "Taxes & Gov",
+      re: /\b(dian|irs|tax|impuesto|retenci[oó]n|ica|predial|industria\s+y\s+comercio|treasury)\b/i
+    },
+    {
+      category: "Rent & Facilities",
+      re: /\b(arriendo|alquiler|rent|lease|administraci[oó]n|wework|regus|hipoteca|mortgage)\b/i
+    },
+    {
+      category: "Utilities & Telecom",
+      re: /\b(energ[ií]a|acueducto|agua|gas\s+natural|internet|claro|movistar|tigo|etb|verizon|at&t|comcast|electric|water\s+bill)\b/i
+    },
+    {
+      category: "Travel & Transport",
+      re: /\b(uber|didi|cabify|lyft|avianca|latam|delta|united|american\s+air|airbnb|hotel|combustible|gasolina|terpel|shell|peaje)\b/i
+    },
+    {
+      category: "Office & Supplies",
+      re: /\b(office\s+depot|staples|panamericana|papeler[ií]a|mercadolibre|ferreter[ií]a|home\s+depot)\b/i
+    }
+  ];
+
+  function cleanPayeeName(description) {
+    let s = String(description || "").replace(/\s+/g, " ").trim();
+    s = s.replace(
+      /^(?:abono\s+transferencia|abono|consignaci[oó]n|compra\s+cloud\s+hosting|compra|pago|cobro|retiro|card\s+purchase|pos\s+purchase|ach\s+(?:debit|credit)|zelle\s+payment\s+from|transferencia(?:\s+recibida|\s+enviada)?)\s+/i,
+      ""
+    );
+    s = s.replace(/\s+#?\d{3,10}$/, "").trim();
+    return s || String(description || "Transaction").trim();
+  }
+
+  function categorizeTransaction(description, isCredit, customRules) {
+    const desc = String(description || "");
+    if (Array.isArray(customRules)) {
+      for (let i = 0; i < customRules.length; i += 1) {
+        const rule = customRules[i];
+        if (rule && rule.keyword && rule.category && desc.toLowerCase().includes(String(rule.keyword).toLowerCase())) {
+          return String(rule.category);
+        }
+      }
+    }
+    for (let i = 0; i < CATEGORY_RULES.length; i += 1) {
+      if (CATEGORY_RULES[i].re.test(desc)) return CATEGORY_RULES[i].category;
+    }
+    if (isCredit && /\b(n[oó]mina|payroll|salary|salario|stripe\s+payout|shopify|cliente|abono|consignaci[oó]n|deposit|refund|reembolso|interest|rendimiento)\b/i.test(desc)) {
+      return "Payroll & Income";
+    }
+    if (!isCredit && /\b(n[oó]mina|payroll|gusto|adp|seguridad\s+social|pila)\b/i.test(desc)) {
+      return "Payroll & Income";
+    }
+    return isCredit ? "Income / Deposits" : "Uncategorized";
+  }
+
+  function parseBankStatementText(rawText, sourceName, customRules) {
     const text = String(rawText || "").replace(/\r\n/g, "\n").trim();
     const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
     const currency = detectCurrency(text);
@@ -430,6 +493,8 @@
         source: sourceName || "Bank Statement",
         date: dateInfo.iso,
         description: descPart,
+        payee: cleanPayeeName(descPart),
+        category: categorizeTransaction(descPart, isCredit, customRules),
         reference: reference,
         currency: currency,
         debit: isCredit ? 0 : round2(absAmt),
@@ -507,6 +572,22 @@
             .join(",")
         );
       });
+    } else if (mode === "xero") {
+      // Official Xero Bills Import CSV format
+      lines.push(
+        ["*ContactName", "*InvoiceNumber", "*InvoiceDate", "*DueDate", "Description", "*Quantity", "*UnitAmount", "*AccountCode", "*TaxType", "Currency"]
+          .map(escapeCsvCell)
+          .join(",")
+      );
+      rows.forEach((r) => {
+        const unitAmt = Number(r.subtotal) > 0 ? r.subtotal : r.total;
+        const taxType = Number(r.tax) > 0 ? "Tax on Purchases" : "Tax Exempt";
+        lines.push(
+          [r.vendor, r.invoiceNo, r.date, r.date, r.source, 1, unitAmt, "400", taxType, r.currency]
+            .map(escapeCsvCell)
+            .join(",")
+        );
+      });
     } else {
       lines.push(
         ["Date", "Invoice Number", "Vendor", "Tax ID", "Currency", "Subtotal", "Tax", "Total", "Source", "Confidence"]
@@ -536,28 +617,37 @@
         const net = round2((Number(r.credit) || 0) - (Number(r.debit) || 0));
         lines.push([r.date, r.description, net].map(escapeCsvCell).join(","));
       });
+    } else if (mode === "xero") {
+      // Official Xero Bank Statement CSV format (*Date,*Amount,Payee,Description,Reference)
+      lines.push(["*Date", "*Amount", "Payee", "Description", "Reference"].map(escapeCsvCell).join(","));
+      rows.forEach((r) => {
+        const net = round2((Number(r.credit) || 0) - (Number(r.debit) || 0));
+        const payee = r.payee || cleanPayeeName(r.description);
+        const desc = r.category ? "[" + r.category + "] " + r.description : r.description;
+        lines.push([r.date, net, payee, desc, r.reference].map(escapeCsvCell).join(","));
+      });
     } else if (mode === "siigo_alegra") {
       lines.push(
-        ["Fecha", "Concepto", "Referencia", "Moneda", "Debito", "Credito", "Saldo", "Origen"]
+        ["Fecha", "Concepto", "Categoria", "Referencia", "Moneda", "Debito", "Credito", "Saldo", "Origen"]
           .map(escapeCsvCell)
           .join(",")
       );
       rows.forEach((r) => {
         lines.push(
-          [r.date, r.description, r.reference, r.currency, r.debit, r.credit, r.balance, r.source]
+          [r.date, r.description, r.category || "", r.reference, r.currency, r.debit, r.credit, r.balance, r.source]
             .map(escapeCsvCell)
             .join(",")
         );
       });
     } else {
       lines.push(
-        ["Date", "Description", "Reference", "Currency", "Debit", "Credit", "Balance", "Source"]
+        ["Date", "Description", "Payee", "Category", "Reference", "Currency", "Debit", "Credit", "Balance", "Source"]
           .map(escapeCsvCell)
           .join(",")
       );
       rows.forEach((r) => {
         lines.push(
-          [r.date, r.description, r.reference, r.currency, r.debit, r.credit, r.balance, r.source]
+          [r.date, r.description, r.payee || cleanPayeeName(r.description), r.category || "", r.reference, r.currency, r.debit, r.credit, r.balance, r.source]
             .map(escapeCsvCell)
             .join(",")
         );
@@ -565,6 +655,121 @@
     }
 
     return "\uFEFF" + lines.join("\r\n");
+  }
+
+  function escapeOfx(val) {
+    return String(val === null || val === undefined ? "" : val)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/\r?\n/g, " ")
+      .trim();
+  }
+
+  function toOfxDate(isoDate) {
+    const clean = String(isoDate || "").replace(/[^0-9]/g, "");
+    if (clean.length >= 8) return clean.slice(0, 8) + "000000";
+    return new Date().toISOString().slice(0, 10).replace(/-/g, "") + "000000";
+  }
+
+  function fnv1aHex(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i += 1) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h.toString(16).toUpperCase().padStart(8, "0");
+  }
+
+  function buildStatementQbo(rows, meta) {
+    const list = rows || [];
+    const info = meta || {};
+    const curr = escapeOfx((info.currency || (list[0] && list[0].currency) || "USD").toUpperCase());
+    const rec = computeStatementReconciliation(list, info.openingBalance, info.closingBalance);
+    const hasClosing = info.closingBalance !== null && info.closingBalance !== undefined && Number.isFinite(Number(info.closingBalance));
+    const ledgerBal = hasClosing
+      ? round2(Number(info.closingBalance))
+      : rec.expectedClosing !== null
+      ? rec.expectedClosing
+      : rec.netChange;
+
+    const sortedDates = list.map((r) => String(r.date || "")).filter(Boolean).sort();
+    const dtStart = toOfxDate(sortedDates[0] || "");
+    const dtEnd = toOfxDate(sortedDates[sortedDates.length - 1] || "");
+    const nowTag = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+
+    const trns = list
+      .map((r, idx) => {
+        const net = round2((Number(r.credit) || 0) - (Number(r.debit) || 0));
+        const trnType = net >= 0 ? "CREDIT" : "DEBIT";
+        const dtPosted = toOfxDate(r.date);
+        const payee = escapeOfx((r.payee || cleanPayeeName(r.description)).slice(0, 32));
+        const memo = escapeOfx(((r.category ? "[" + r.category + "] " : "") + (r.description || "")).slice(0, 255));
+        const fitId = dtPosted.slice(0, 8) + "-" + String(idx + 1) + "-" + fnv1aHex(r.date + "|" + r.description + "|" + net);
+        return [
+          "<STMTTRN>",
+          "<TRNTYPE>" + trnType,
+          "<DTPOSTED>" + dtPosted,
+          "<TRNAMT>" + net.toFixed(2),
+          "<FITID>" + fitId,
+          "<NAME>" + payee,
+          "<MEMO>" + memo,
+          "</STMTTRN>"
+        ].join("\n");
+      })
+      .join("\n");
+
+    return [
+      "OFXHEADER:100",
+      "DATA:OFXSGML",
+      "VERSION:102",
+      "SECURITY:NONE",
+      "ENCODING:UTF-8",
+      "CHARSET:NONE",
+      "COMPRESSION:NONE",
+      "OLDFILEUID:NONE",
+      "NEWFILEUID:NONE",
+      "",
+      "<OFX>",
+      "<SIGNONMSGSRSV1>",
+      "<SONRS>",
+      "<STATUS>",
+      "<CODE>0",
+      "<SEVERITY>INFO",
+      "</STATUS>",
+      "<DTSERVER>" + nowTag,
+      "<LANGUAGE>ENG",
+      "<INTU.BID>3000",
+      "</SONRS>",
+      "</SIGNONMSGSRSV1>",
+      "<BANKMSGSRSV1>",
+      "<STMTTRNRS>",
+      "<TRNUID>1",
+      "<STATUS>",
+      "<CODE>0",
+      "<SEVERITY>INFO",
+      "</STATUS>",
+      "<STMTRS>",
+      "<CURDEF>" + curr,
+      "<BANKACCTFROM>",
+      "<BANKID>000000000",
+      "<ACCTID>I2S-LOCAL",
+      "<ACCTTYPE>CHECKING",
+      "</BANKACCTFROM>",
+      "<BANKTRANLIST>",
+      "<DTSTART>" + dtStart,
+      "<DTEND>" + dtEnd,
+      trns,
+      "</BANKTRANLIST>",
+      "<LEDGERBAL>",
+      "<BALAMT>" + ledgerBal.toFixed(2),
+      "<DTASOF>" + dtEnd,
+      "</LEDGERBAL>",
+      "</STMTRS>",
+      "</STMTTRNRS>",
+      "</BANKMSGSRSV1>",
+      "</OFX>"
+    ].join("\n");
   }
 
   const SAMPLE_INVOICES = [
@@ -627,10 +832,13 @@
     parseInvoiceText,
     splitMultiInvoiceText,
     looksLikeBankStatement,
+    cleanPayeeName,
+    categorizeTransaction,
     parseBankStatementText,
     computeStatementReconciliation,
     buildCsv,
     buildStatementCsv,
+    buildStatementQbo,
     SAMPLE_INVOICES,
     SAMPLE_STATEMENT
   };

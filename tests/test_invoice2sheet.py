@@ -573,6 +573,125 @@ class Invoice2SheetTestCase(unittest.TestCase):
         self.assertTrue(rep["ok"], f"Invoice2Sheet statement E2E errors:\n{json.dumps(rep, indent=2)}")
         self.assertEqual(len(rep["assertions"]), 8)
 
+    def test_qbo_xero_and_autocategory_in_headless_chrome(self) -> None:
+        runner = r"""
+window.addEventListener("DOMContentLoaded", async () => {
+  const report = { assertions: [], errors: [] };
+  const check = (name, ok, detail) => {
+    report.assertions.push({ name, ok: Boolean(ok), detail: detail || "" });
+    if (!ok) report.errors.push(name + (detail ? " -> " + detail : ""));
+  };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const blobs = [];
+  const filenames = [];
+  const createUrl = URL.createObjectURL;
+  const anchorClick = HTMLAnchorElement.prototype.click;
+  URL.createObjectURL = (blob) => {
+    blobs.push(blob);
+    return createUrl.call(URL, blob);
+  };
+  HTMLAnchorElement.prototype.click = function () { filenames.push(this.download); };
+
+  try {
+    document.getElementById("modeStatementsBtn").click();
+    await wait(30);
+    document.getElementById("loadSampleBtn").click();
+    await wait(40);
+
+    const rows = window.Invoice2SheetApp.getStatementRows();
+    const categories = rows.map((r) => r.category);
+    check(
+      "Auto_categorizes_Bancolombia_sample_rows",
+      categories[1] === "Rent & Facilities" &&
+        categories[2] === "Software & Cloud" &&
+        categories[3] === "Bank Fees & GMF" &&
+        categories[4] === "Payroll & Income",
+      JSON.stringify(categories)
+    );
+
+    // Pro gate blocks .QBO when locked
+    const sel = document.getElementById("exportPresetSelect");
+    sel.value = "quickbooks_qbo";
+    sel.dispatchEvent(new Event("change"));
+    check("Export_button_updates_to_QBO_label", document.getElementById("downloadCsvBtn").textContent.includes(".QBO"));
+    document.getElementById("downloadCsvBtn").click();
+    await wait(20);
+    check(
+      "QBO_blocked_when_pro_locked",
+      !document.getElementById("proModal").classList.contains("is-hidden") && filenames.length === 0
+    );
+    document.getElementById("closeProModalBtn").click();
+
+    // Unlock Pro and add row with XML characters to verify SGML escaping
+    window.Invoice2SheetGate.activateLocalLicenseKey("I2S-PRO-TEST-01HK");
+    rows[2].description = "AWS <Cloud> & Billing";
+    document.getElementById("downloadCsvBtn").click();
+    await wait(40);
+    const qboText = await blobs[0]?.text();
+    check(
+      "QBO_OFX_exports_valid_SGML_with_FITID_and_LEDGERBAL",
+      filenames[0]?.endsWith(".qbo") &&
+        qboText?.includes("OFXHEADER:100") &&
+        qboText?.includes("<CURDEF>COP") &&
+        qboText?.includes("<TRNTYPE>DEBIT") &&
+        qboText?.includes("<TRNAMT>-180000.00") &&
+        qboText?.includes("<FITID>20261206-3-") &&
+        qboText?.includes("AWS &lt;Cloud&gt; &amp; Billing") &&
+        qboText?.includes("<BALAMT>3306600.00"),
+      qboText
+    );
+
+    // Export Xero Bank Statement CSV
+    sel.value = "xero";
+    sel.dispatchEvent(new Event("change"));
+    document.getElementById("downloadCsvBtn").click();
+    await wait(40);
+    const xeroStmtCsv = await blobs[1]?.text();
+    check(
+      "Xero_bank_statement_csv_exported",
+      filenames[1]?.endsWith(".csv") &&
+        xeroStmtCsv?.includes('"*Date","*Amount","Payee","Description","Reference"') &&
+        xeroStmtCsv?.includes('"-180000"') &&
+        xeroStmtCsv?.includes("[Software & Cloud]"),
+      xeroStmtCsv
+    );
+
+    // Category propagation when editing one row with matching payee
+    document.getElementById("clearAllBtn").click();
+    document.getElementById("pasteInput").value = [
+      "2026-12-01  RAPPI COLOMBIA  $25.000",
+      "2026-12-02  RAPPI COLOMBIA  $30.000"
+    ].join("\n");
+    document.getElementById("parsePasteBtn").click();
+    await wait(30);
+    const firstCatInput = document.querySelector("#resultsTbody tr:first-child td:nth-child(3) input");
+    firstCatInput.value = "Meals & Delivery";
+    firstCatInput.dispatchEvent(new Event("change"));
+    await wait(20);
+    const updatedRows = window.Invoice2SheetApp.getStatementRows();
+    check(
+      "Editing_category_propagates_to_same_payee",
+      updatedRows.length === 2 && updatedRows[0].category === "Meals & Delivery" && updatedRows[1].category === "Meals & Delivery",
+      JSON.stringify(updatedRows)
+    );
+  } catch (err) {
+    report.errors.push("Exception: " + (err && err.stack ? err.stack : String(err)));
+  } finally {
+    URL.createObjectURL = createUrl;
+    HTMLAnchorElement.prototype.click = anchorClick;
+  }
+
+  report.ok = report.errors.length === 0;
+  const pre = document.createElement("pre");
+  pre.id = "i2sReport";
+  pre.textContent = JSON.stringify(report);
+  document.body.appendChild(pre);
+});
+"""
+        rep = self.run_browser_e2e(runner)
+        self.assertTrue(rep["ok"], f"Invoice2Sheet QBO/Xero E2E errors:\n{json.dumps(rep, indent=2)}")
+        self.assertEqual(len(rep["assertions"]), 6)
+
     def test_agent_skill_cli_extracts_real_pdf_and_formats(self) -> None:
         skill_md = (ROOT / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("name: invoice2sheet-local", skill_md)

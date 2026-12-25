@@ -24,8 +24,11 @@
       tableSub: "Click any cell to edit values before exporting.",
       presetStandard: "Excel CSV (Standard)",
       presetSiigo: "Siigo / Alegra CSV [Pro]",
-      presetQuickBooks: "QuickBooks CSV [Pro]",
+      presetQuickBooks: "QuickBooks 3-Col CSV [Pro]",
+      presetQuickBooksQbo: "QuickBooks .QBO (OFX) [Pro]",
+      presetXero: "Xero Bank / Bill CSV [Pro]",
       downloadCsvBtn: "Export .CSV",
+      downloadQboBtn: "Export .QBO",
       downloadJsonBtn: "JSON",
       colDate: "Date",
       colInvoiceNo: "Invoice #",
@@ -37,6 +40,7 @@
       colTotal: "Total",
       colStatus: "Check",
       colDesc: "Description",
+      colCategory: "Category",
       colRef: "Ref",
       colDebit: "Debit (-)",
       colCredit: "Credit (+)",
@@ -54,21 +58,22 @@
         "Verifies Opening + Credits - Debits = Closing on statements (Bancolombia, Davivienda, Chase, BofA) and parses USD/EIN, COP/NIT, MXN/RFC, CLP/RUT, PEN/RUC, and EUR/VAT.",
       faq3Q: "One-time license & scanned PDFs",
       faq3A:
-        "No recurring subscription or annual lock-in ($9 one-time unlocks unlimited rows + QuickBooks 3-column & Siigo CSV). Image-only scans require external OCR.",
+        "No recurring subscription or annual lock-in ($9 one-time unlocks unlimited rows, QuickBooks .QBO OFX Web Connect, Xero CSV & Siigo). Image-only scans require external OCR.",
       hireLink: "Custom Python / ERP scripts",
       supportLink: "Ko-fi",
       proModalTitle: "Invoice2Sheet Pro — $9 One-Time",
       proModalDesc:
         "Preview & reconcile unlimited PDFs free. Free export covers up to 5 invoices or 15 statement rows. One-time $9 license (no subscription) unlocks:",
       proFeat1: "Unlimited invoice & bank statement CSV exports",
-      proFeat2: "QuickBooks Online 3-Column Bank Feed CSV, QuickBooks Bill CSV & Siigo / Alegra (Colombia) templates",
+      proFeat2: "QuickBooks .QBO (OFX Web Connect), QuickBooks 3-Col CSV, Xero CSV & Siigo / Alegra (Colombia) templates",
       proFeat3: "Offline lifetime key (no account login, no recurring billing trap)",
       proKeyLabel: "License key",
       activateBtn: "Unlock",
       requestCustomBtn: "Custom script inquiry",
       earlyAccessBtn: "Get Lifetime Key ($9 once)",
       emptyTable: "No rows yet. Drop PDF/text files above or click 'Load sample data'.",
-      proRequiredToast: "QuickBooks / Siigo templates require a $9 one-time Pro key.",
+      proRequiredToast: "QuickBooks .QBO, Xero & Siigo templates require a $9 one-time Pro key.",
+      qboStatementsOnlyToast: "QuickBooks .QBO (OFX) applies to Bank Statements — switch to Bank Statements or pick QuickBooks 3-Col CSV.",
       exportCapToast: "Free export covers up to 5 invoices / 15 statement rows. Unlock $9 lifetime Pro for full export.",
       batchCappedToast: "Free mode processes 5 files per drop. Unlock $9 lifetime Pro for unlimited drops.",
       feedbackPrompt: "Useful for your workflow?",
@@ -94,8 +99,11 @@
       tableSub: "Haz clic en cualquier celda para corregir valores antes de exportar.",
       presetStandard: "Excel CSV (Estándar)",
       presetSiigo: "Siigo / Alegra CSV [Pro]",
-      presetQuickBooks: "QuickBooks CSV [Pro]",
+      presetQuickBooks: "QuickBooks 3-Col CSV [Pro]",
+      presetQuickBooksQbo: "QuickBooks .QBO (OFX) [Pro]",
+      presetXero: "Xero Bank / Bill CSV [Pro]",
       downloadCsvBtn: "Exportar .CSV",
+      downloadQboBtn: "Exportar .QBO",
       downloadJsonBtn: "JSON",
       colDate: "Fecha",
       colInvoiceNo: "N° Factura",
@@ -107,6 +115,7 @@
       colTotal: "Total",
       colStatus: "Estado",
       colDesc: "Descripción",
+      colCategory: "Categoría",
       colRef: "Ref",
       colDebit: "Débito (-)",
       colCredit: "Crédito (+)",
@@ -124,21 +133,22 @@
         "Verifica Saldo inicial + Entradas - Salidas = Saldo final (Bancolombia, Davivienda, Chase, BofA) y soporta COP/NIT, USD/EIN, MXN/RFC, CLP/RUT, PEN/RUC y EUR/VAT.",
       faq3Q: "Pago único sin suscripciones y PDFs escaneados",
       faq3A:
-        "Sin cobros mensuales ni trampas anuales ($9 pago único desbloquea filas ilimitadas + CSV QuickBooks 3 columnas y Siigo). Escaneos de imagen requieren OCR.",
+        "Sin cobros mensuales ni trampas anuales ($9 pago único desbloquea filas ilimitadas, QuickBooks .QBO OFX, Xero CSV y Siigo). Escaneos de imagen requieren OCR.",
       hireLink: "Scripts Python / ERP a medida",
       supportLink: "Ko-fi",
       proModalTitle: "Invoice2Sheet Pro — $9 Pago Único",
       proModalDesc:
         "Previsualiza y cuadra PDFs gratis. La exportación gratis cubre hasta 5 facturas o 15 movimientos. La llave Pro ($9 una vez, sin suscripción) habilita:",
       proFeat1: "Exportación CSV ilimitada de facturas y extractos bancarios",
-      proFeat2: "QuickBooks Bank Feed 3 columnas, QuickBooks Bill y plantillas Siigo / Alegra (Colombia)",
+      proFeat2: "QuickBooks .QBO (OFX Web Connect), QuickBooks 3 columnas, Xero CSV y plantillas Siigo / Alegra",
       proFeat3: "Llave vitalicia offline (sin crear cuentas ni cobros recurrentes)",
       proKeyLabel: "Llave de licencia",
       activateBtn: "Activar",
       requestCustomBtn: "Cotizar script a medida",
       earlyAccessBtn: "Obtener llave vitalicia ($9)",
       emptyTable: "Sin filas aún. Arrastra PDFs arriba o pulsa 'Cargar datos de prueba'.",
-      proRequiredToast: "Las plantillas QuickBooks / Siigo requieren llave Pro ($9 pago único).",
+      proRequiredToast: "Las plantillas QuickBooks .QBO, Xero y Siigo requieren llave Pro ($9 pago único).",
+      qboStatementsOnlyToast: "QuickBooks .QBO (OFX) es para Extractos Bancarios — cambia a Extractos o elige QuickBooks 3-Col CSV.",
       exportCapToast: "El modo gratis exporta hasta 5 facturas o 15 movimientos. Activa Pro ($9 pago único).",
       batchCappedToast: "El modo gratis procesa 5 archivos por lote. Pro ($9 pago único) habilita lotes ilimitados.",
       feedbackPrompt: "¿Te sirvió la extracción?",
@@ -224,6 +234,7 @@
       const key = node.getAttribute("data-i18n");
       if (key) node.textContent = tr(key);
     });
+    updateExportBtnLabel();
     updateModeCopy();
     updateProIndicators();
     renderTable();
@@ -362,6 +373,13 @@
     }
   }
 
+  function updateExportBtnLabel() {
+    const sel = byId("exportPresetSelect");
+    const btn = byId("downloadCsvBtn");
+    if (!sel || !btn) return;
+    btn.textContent = sel.value === "quickbooks_qbo" ? tr("downloadQboBtn") : tr("downloadCsvBtn");
+  }
+
   function makeCellInput(row, field, isNumber) {
     const inp = el("input", {
       type: isNumber ? "number" : "text",
@@ -370,7 +388,18 @@
     });
     if (isNumber) inp.setAttribute("step", "0.01");
     inp.addEventListener("change", () => {
-      row[field] = isNumber ? (parseFloat(inp.value) || 0) : inp.value.trim();
+      const nextVal = isNumber ? (parseFloat(inp.value) || 0) : inp.value.trim();
+      row[field] = nextVal;
+      if (field === "category" && state.mode === "statements" && row.payee && nextVal) {
+        let propagated = 0;
+        state.statementRows.forEach((other) => {
+          if (other.id !== row.id && other.payee === row.payee && other.category !== nextVal) {
+            other.category = nextVal;
+            propagated += 1;
+          }
+        });
+        if (propagated > 0) renderTable();
+      }
       renderSummary();
       renderReconciliation();
     });
@@ -385,6 +414,7 @@
         el("tr", {}, [
           el("th", { className: "col-date", textContent: tr("colDate") }),
           el("th", { className: "col-vendor", textContent: tr("colDesc") }),
+          el("th", { className: "col-taxid", textContent: tr("colCategory") }),
           el("th", { className: "col-taxid", textContent: tr("colRef") }),
           el("th", { className: "col-curr", textContent: tr("colCurrency") }),
           el("th", { className: "col-num", textContent: tr("colDebit") }),
@@ -419,7 +449,7 @@
     const tbody = byId("resultsTbody");
     clearEl(tbody);
     const rows = activeRows();
-    const colsCount = state.mode === "statements" ? 8 : 10;
+    const colsCount = state.mode === "statements" ? 9 : 10;
 
     const fbStrip = byId("postValueStrip");
     if (fbStrip) {
@@ -441,6 +471,7 @@
           el("tr", {}, [
             el("td", {}, [makeCellInput(row, "date", false)]),
             el("td", {}, [makeCellInput(row, "description", false)]),
+            el("td", {}, [makeCellInput(row, "category", false)]),
             el("td", {}, [makeCellInput(row, "reference", false)]),
             el("td", {}, [makeCellInput(row, "currency", false)]),
             el("td", {}, [makeCellInput(row, "debit", true)]),
@@ -639,6 +670,11 @@
     const rows = activeRows();
     if (rows.length === 0) return;
 
+    if (preset === "quickbooks_qbo" && state.mode !== "statements") {
+      showToast(tr("qboStatementsOnlyToast"));
+      return;
+    }
+
     const gateCheck = Gate.canExportRows(state.mode, rows.length, preset);
     if (!gateCheck.ok) {
       showToast(gateCheck.reason === "preset_pro" ? tr("proRequiredToast") : tr("exportCapToast"));
@@ -646,11 +682,22 @@
       return;
     }
 
+    const day = new Date().toISOString().slice(0, 10);
+    if (preset === "quickbooks_qbo") {
+      const qbo = Ext.buildStatementQbo(rows, {
+        currency: state.statementCurrency,
+        openingBalance: state.openingBalance,
+        closingBalance: state.closingBalance
+      });
+      downloadBlob("statements-quickbooks-" + day + ".qbo", qbo, "application/vnd.intu.qbo;charset=utf-8");
+      showToast("QuickBooks .QBO downloaded");
+      return;
+    }
+
     const csv = state.mode === "statements"
       ? Ext.buildStatementCsv(rows, preset)
       : Ext.buildCsv(rows, preset);
     const prefix = state.mode === "statements" ? "statements-" : "invoices-";
-    const day = new Date().toISOString().slice(0, 10);
     downloadBlob(prefix + preset + "-" + day + ".csv", csv, "text/csv;charset=utf-8");
     showToast("Excel CSV downloaded");
   }
@@ -746,6 +793,7 @@
       renderTable();
     });
 
+    byId("exportPresetSelect").addEventListener("change", updateExportBtnLabel);
     byId("downloadCsvBtn").addEventListener("click", () => {
       exportCsv(byId("exportPresetSelect").value);
     });

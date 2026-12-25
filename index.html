@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Invoice2Sheet - Local PDF Bank Statement &amp; Invoice to Excel / QuickBooks / Siigo CSV</title>
-  <meta name="description" content="Convert digital PDF bank statements (Bancolombia, Davivienda, Chase, BofA) and invoices (USD, COP/NIT, MXN/RFC, CLP/RUT, EUR/VAT) into balanced Excel, QuickBooks, and Siigo CSVs 100% locally in your browser. Zero cloud uploads.">
+  <title>Invoice2Sheet - Local PDF Bank Statement &amp; Invoice to .QBO / QuickBooks / Xero / Siigo</title>
+  <meta name="description" content="Convert digital PDF bank statements (Bancolombia, Davivienda, Chase, BofA) and invoices into balanced QuickBooks .QBO (OFX), QuickBooks 3-Col CSV, Xero CSV, and Siigo spreadsheets 100% locally in your browser.">
   <meta property="og:title" content="Invoice2Sheet - Local PDF Bank Statement &amp; Invoice to Excel CSV">
   <meta property="og:description" content="100% client-side PDF.js parser for bank statements and invoices with Opening + Credits - Debits = Closing balance reconciliation. Files never leave your computer.">
   <meta property="og:type" content="website">
@@ -32,8 +32,10 @@
       <button type="button" class="btn btn-subtle" id="loadSampleBtn" data-i18n="loadSampleBtn">Load sample data</button>
       <select id="exportPresetSelect" class="ctrl-select" aria-label="Export format">
         <option value="standard" data-i18n="presetStandard">Excel CSV (Standard)</option>
+        <option value="quickbooks" data-i18n="presetQuickBooks">QuickBooks 3-Col CSV [Pro]</option>
+        <option value="quickbooks_qbo" data-i18n="presetQuickBooksQbo">QuickBooks .QBO (OFX) [Pro]</option>
+        <option value="xero" data-i18n="presetXero">Xero Bank / Bill CSV [Pro]</option>
         <option value="siigo_alegra" data-i18n="presetSiigo">Siigo / Alegra CSV [Pro]</option>
-        <option value="quickbooks" data-i18n="presetQuickBooks">QuickBooks CSV [Pro]</option>
       </select>
       <button type="button" class="btn btn-solid" id="downloadCsvBtn" data-i18n="downloadCsvBtn">Export .CSV</button>
       <button type="button" class="btn btn-subtle" id="downloadJsonBtn" data-i18n="downloadJsonBtn">JSON</button>
@@ -152,14 +154,14 @@
         </div>
         <div class="note-row">
           <strong data-i18n="faq3Q">One-time license &amp; scanned PDFs</strong>
-          <p data-i18n="faq3A">No recurring subscription or annual lock-in ($9 one-time unlocks unlimited rows + QuickBooks 3-column &amp; Siigo CSV). Image-only scans require external OCR.</p>
+          <p data-i18n="faq3A">No recurring subscription or annual lock-in ($9 one-time unlocks unlimited rows, QuickBooks .QBO OFX Web Connect, Xero CSV &amp; Siigo). Image-only scans require external OCR.</p>
         </div>
       </div>
     </section>
   </main>
 
   <footer class="footer container">
-    <span>Invoice2Sheet v2.0 · Client-side PDF.js utility</span>
+    <span>Invoice2Sheet v2.2 · Client-side PDF.js utility</span>
     <div class="footer-links">
       <a href="./dian-cfdi-excel.html">Guía DIAN / CFDI / RUT</a>
       <a href="https://juanwar89.github.io/" target="_blank" rel="noopener noreferrer" data-i18n="hireLink">Custom Python / ERP scripts</a>
@@ -179,7 +181,7 @@
         <p class="modal-p" data-i18n="proModalDesc">Preview &amp; reconcile unlimited PDFs free. Free export covers up to 5 invoices or 15 statement rows. One-time $9 license (no subscription) unlocks:</p>
         <ul class="pro-list">
           <li data-i18n="proFeat1">Unlimited invoice &amp; bank statement CSV exports</li>
-          <li data-i18n="proFeat2">QuickBooks Online 3-Column Bank Feed CSV, QuickBooks Bill CSV &amp; Siigo / Alegra (Colombia) templates</li>
+          <li data-i18n="proFeat2">QuickBooks .QBO (OFX Web Connect), QuickBooks 3-Col CSV, Xero CSV &amp; Siigo / Alegra (Colombia) templates</li>
           <li data-i18n="proFeat3">Offline lifetime key (no account login, no recurring billing trap)</li>
         </ul>
 

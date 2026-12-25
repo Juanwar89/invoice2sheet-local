@@ -10,7 +10,7 @@ Extract structured accounting columns (`Date`, `Invoice #`, `Vendor`, `Tax ID / 
 - **Zero Financial Data Leakage:** Invoices, client names, and Tax IDs never leave your computer. Uses native browser `DecompressionStream('deflate')` to read PDF text streams offline.
 - **Multi-Locale Currency & Tax Engine:** Parses **US** (`$1,242.00 USD`, `EIN`), **Colombia** (`$ 450.000 COP`, `NIT`, `IVA 19%`), **Mexico** (`$1,160.00 MXN`, `RFC`), **Chile** (`$119.000 CLP`, `RUT`), and **Europe** (`952,00 EUR`, `VAT`) formats without rounding corruption.
 - **Excel-Ready Export:** UTF-8 BOM `.csv` opens cleanly in Microsoft Excel and Google Sheets, alongside `.json` export and inline cell editing.
-- **Accounting ERP Presets:** Includes Standard Excel CSV (Free up to 5 files/batch) plus modular Pro presets for **Siigo / Alegra (Colombia)** and **QuickBooks Online**.
+- **Accounting ERP Presets:** Includes Standard Excel CSV (Free up to 5 invoices / 15 bank rows) plus modular Pro presets ($9 one-time) for **QuickBooks `.QBO` (OFX Web Connect)**, **QuickBooks Online 3-Column Bank Feed CSV**, **Xero Bank & Bill CSV**, and **Siigo / Alegra (Colombia)** — with automatic local payee cleanup and expense categorization.
 
 In the raw text field, press **Ctrl+Enter** (**Cmd+Enter** on macOS) to parse the pasted invoices.
 With rows loaded, press **Ctrl+Shift+E** (**Cmd+Shift+E** on macOS) to download the standard Excel CSV.

@@ -13,8 +13,8 @@
       proBtn: "Pro ($9 once)",
       loadSampleBtn: "Load sample data",
       dropTitle: "Add PDF or text invoices",
-      dropTitleStatements: "Add PDF or text bank statements",
-      dropDesc: "Drag files here (.pdf, .txt, .eml) or select from disk.",
+      dropTitleStatements: "Add PDF or CSV bank statements",
+      dropDesc: "Drag files here (.pdf, .csv, .txt, .eml) or select from disk.",
       pickFilesBtn: "Choose files",
       pasteTitle: "Paste raw invoice or statement text",
       parsePasteBtn: "Parse text",
@@ -49,6 +49,16 @@
       creditsLbl: "Credits (+)",
       debitsLbl: "Debits (-)",
       closingLbl: "Closing",
+      acctTypeLbl: "Account",
+      acctChecking: "Checking",
+      acctCreditCard: "Credit Card",
+      dateOrderLbl: "Dates",
+      dateAuto: "Auto",
+      dateMdy: "MM/DD",
+      dateDmy: "DD/MM",
+      flipSignsBtn: "Flip +/-",
+      scannedPdfToast: "Scanned image PDF detected (no text layer). Run external OCR or paste statement text.",
+      flippedSignsToast: "Flipped Debit / Credit signs across ",
       faqTitle: "Technical Notes",
       faq1Q: "Local PDF.js engine (Zero cloud uploads)",
       faq1A:
@@ -88,8 +98,8 @@
       proBtn: "Pro ($9 único)",
       loadSampleBtn: "Cargar datos de prueba",
       dropTitle: "Agregar facturas PDF o texto",
-      dropTitleStatements: "Agregar extractos bancarios PDF o texto",
-      dropDesc: "Arrastra archivos aquí (.pdf, .txt, .eml) o selecciónalos del disco.",
+      dropTitleStatements: "Agregar extractos bancarios PDF o CSV",
+      dropDesc: "Arrastra archivos aquí (.pdf, .csv, .txt, .eml) o selecciónalos del disco.",
       pickFilesBtn: "Elegir archivos",
       pasteTitle: "Pegar texto de factura o extracto",
       parsePasteBtn: "Procesar texto",
@@ -124,6 +134,16 @@
       creditsLbl: "Entradas (+)",
       debitsLbl: "Salidas (-)",
       closingLbl: "Saldo final",
+      acctTypeLbl: "Cuenta",
+      acctChecking: "Corriente / Ahorros",
+      acctCreditCard: "Tarjeta Crédito",
+      dateOrderLbl: "Fechas",
+      dateAuto: "Auto",
+      dateMdy: "MM/DD",
+      dateDmy: "DD/MM",
+      flipSignsBtn: "Invertir +/-",
+      scannedPdfToast: "PDF escaneado sin texto seleccionable. Usa OCR externo o pega el texto del extracto.",
+      flippedSignsToast: "Signos Débito / Crédito invertidos en ",
       faqTitle: "Notas Técnicas",
       faq1Q: "Motor local PDF.js (Cero subida a la nube)",
       faq1A:
@@ -166,6 +186,8 @@
     openingBalance: null,
     closingBalance: null,
     statementCurrency: "USD",
+    statementAccountType: "checking",
+    statementDateOrder: "auto",
     toastTimer: null
   };
 
@@ -532,8 +554,20 @@
   }
 
   function appendStatementText(rawText, sourceName) {
-    const parsed = Ext.parseBankStatementText(rawText, sourceName);
+    const opts = {
+      dateOrder: state.statementDateOrder,
+      accountType: state.statementAccountType === "creditcard" ? "creditcard" : "auto"
+    };
+    const isCsv = Ext.looksLikeCsvStatement(rawText);
+    const parsed = isCsv
+      ? Ext.parseBankStatementCsv(rawText, sourceName, opts)
+      : Ext.parseBankStatementText(rawText, sourceName, opts);
     if (parsed.currency) state.statementCurrency = parsed.currency;
+    if (parsed.accountType === "creditcard") {
+      state.statementAccountType = "creditcard";
+      const acctSel = byId("accountTypeSelect");
+      if (acctSel) acctSel.value = "creditcard";
+    }
     if (parsed.openingBalance !== null && state.openingBalance === null) {
       state.openingBalance = parsed.openingBalance;
     }
@@ -567,6 +601,7 @@
 
     let added = 0;
     let autoSwitched = false;
+    let hadEmptyPdf = false;
     for (let i = 0; i < toProcess.length; i += 1) {
       const file = toProcess[i];
       const lower = (file.name || "").toLowerCase();
@@ -578,8 +613,10 @@
         rawText = await file.text();
       }
 
-      if (state.mode === "invoices" && rawText && Ext.looksLikeBankStatement(rawText)) {
-        const probe = Ext.parseBankStatementText(rawText, file.name);
+      if (state.mode === "invoices" && rawText && (Ext.looksLikeCsvStatement(rawText) || Ext.looksLikeBankStatement(rawText))) {
+        const probe = Ext.looksLikeCsvStatement(rawText)
+          ? Ext.parseBankStatementCsv(rawText, file.name, { dateOrder: state.statementDateOrder })
+          : Ext.parseBankStatementText(rawText, file.name, { dateOrder: state.statementDateOrder });
         if (probe.rows.length >= 2) {
           setMode("statements");
           autoSwitched = true;
@@ -587,7 +624,11 @@
       }
 
       if (state.mode === "statements") {
-        added += appendStatementText(rawText, file.name);
+        if (!rawText || !rawText.trim()) {
+          hadEmptyPdf = true;
+        } else {
+          added += appendStatementText(rawText, file.name);
+        }
       } else if (rawText && rawText.trim()) {
         state.rows.push(Ext.parseInvoiceText(rawText, file.name));
         added += 1;
@@ -610,6 +651,10 @@
     }
 
     renderTable();
+    if (added === 0 && hadEmptyPdf) {
+      showToast(tr("scannedPdfToast"));
+      return;
+    }
     showToast(
       autoSwitched
         ? tr("autoSwitchedStatement") + " (" + added + ")"
@@ -636,8 +681,10 @@
     const raw = String(input.value || "").trim();
     if (!raw) return;
 
-    if (state.mode === "invoices" && Ext.looksLikeBankStatement(raw)) {
-      const probe = Ext.parseBankStatementText(raw, "Pasted Statement");
+    if (state.mode === "invoices" && (Ext.looksLikeCsvStatement(raw) || Ext.looksLikeBankStatement(raw))) {
+      const probe = Ext.looksLikeCsvStatement(raw)
+        ? Ext.parseBankStatementCsv(raw, "Pasted Statement", { dateOrder: state.statementDateOrder })
+        : Ext.parseBankStatementText(raw, "Pasted Statement", { dateOrder: state.statementDateOrder });
       if (probe.rows.length >= 2) {
         setMode("statements");
         const count = appendStatementText(raw, "Pasted Statement");
@@ -687,7 +734,8 @@
       const qbo = Ext.buildStatementQbo(rows, {
         currency: state.statementCurrency,
         openingBalance: state.openingBalance,
-        closingBalance: state.closingBalance
+        closingBalance: state.closingBalance,
+        accountType: state.statementAccountType
       });
       downloadBlob("statements-quickbooks-" + day + ".qbo", qbo, "application/vnd.intu.qbo;charset=utf-8");
       showToast("QuickBooks .QBO downloaded");
@@ -732,6 +780,24 @@
       state.closingBalance = Number.isFinite(v) ? v : null;
       renderReconciliation();
     });
+    if (byId("accountTypeSelect")) {
+      byId("accountTypeSelect").addEventListener("change", (e) => {
+        state.statementAccountType = e.target.value === "creditcard" ? "creditcard" : "checking";
+      });
+    }
+    if (byId("dateOrderSelect")) {
+      byId("dateOrderSelect").addEventListener("change", (e) => {
+        state.statementDateOrder = e.target.value || "auto";
+      });
+    }
+    if (byId("flipSignsBtn")) {
+      byId("flipSignsBtn").addEventListener("click", () => {
+        if (state.statementRows.length === 0) return;
+        Ext.flipStatementSigns(state.statementRows);
+        renderTable();
+        showToast(tr("flippedSignsToast") + state.statementRows.length + " rows");
+      });
+    }
 
     byId("loadSampleBtn").addEventListener("click", () => {
       if (state.mode === "statements") {
@@ -787,6 +853,8 @@
         state.statementRows = [];
         state.openingBalance = null;
         state.closingBalance = null;
+        state.statementAccountType = "checking";
+        if (byId("accountTypeSelect")) byId("accountTypeSelect").value = "checking";
       } else {
         state.rows = [];
       }

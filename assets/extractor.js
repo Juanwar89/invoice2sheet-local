@@ -75,6 +75,7 @@
     if (/\bMXN\b|\bRFC\b/.test(upper)) return "MXN";
     if (/\bCLP\b|\bRUT\b/.test(upper)) return "CLP";
     if (/\bGBP\b|£/.test(upper)) return "GBP";
+    if (/\bAUD\b/.test(upper)) return "AUD";
     if (/\bCAD\b/.test(upper)) return "CAD";
     if (/\bUSD\b|\bEIN\b|US\$|\$/.test(upper)) return "USD";
     if (/\b(?:PEN|S\/\.?)[ \t]*\d|\d[ \t]*PEN\b|\b(?:CURRENCY|MONEDA)\s*:?\s*PEN\b/.test(upper)) return "PEN";
@@ -388,12 +389,198 @@
     return isCredit ? "Income / Deposits" : "Uncategorized";
   }
 
-  function parseBankStatementText(rawText, sourceName, customRules) {
+  function resolveStatementOptions(optionsOrRules, currency) {
+    const opts = Array.isArray(optionsOrRules) ? { customRules: optionsOrRules } : (optionsOrRules || {});
+    const dateOrder = opts.dateOrder || "auto";
+    let dayFirst;
+    if (dateOrder === "dmy") {
+      dayFirst = true;
+    } else if (dateOrder === "mdy") {
+      dayFirst = false;
+    } else {
+      dayFirst =
+        currency === "COP" ||
+        currency === "EUR" ||
+        currency === "MXN" ||
+        currency === "CLP" ||
+        currency === "PEN" ||
+        currency === "GBP" ||
+        currency === "AUD";
+    }
+    return {
+      customRules: Array.isArray(opts.customRules) ? opts.customRules : null,
+      dayFirst: dayFirst,
+      accountType: opts.accountType || "auto"
+    };
+  }
+
+  function looksLikeCreditCardStatement(text) {
+    return /\b(credit\s+card|tarjeta\s+de\s+cr[eé]dito|minimum\s+payment|pago\s+m[ií]nimo|credit\s+limit|cupo\s+total|purchases?\s+and\s+adjustments?|payments?\s+and\s+credits?|chase\s+sapphire|american\s+express|amex)\b/i.test(
+      String(text || "")
+    );
+  }
+
+  function parseCsvRows(csvText) {
+    const raw = String(csvText || "").replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    const firstLine = (raw.split("\n").find((l) => l.trim().length > 0) || "");
+    const commaCount = (firstLine.match(/,/g) || []).length;
+    const semiCount = (firstLine.match(/;/g) || []).length;
+    const delim = semiCount > commaCount ? ";" : ",";
+
+    const rows = [];
+    let row = [];
+    let cell = "";
+    let inQuotes = false;
+
+    for (let i = 0; i < raw.length; i += 1) {
+      const ch = raw[i];
+      if (inQuotes) {
+        if (ch === '"' && raw[i + 1] === '"') {
+          cell += '"';
+          i += 1;
+        } else if (ch === '"') {
+          inQuotes = false;
+        } else {
+          cell += ch;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === delim) {
+        row.push(cell.trim());
+        cell = "";
+      } else if (ch === "\n") {
+        row.push(cell.trim());
+        if (row.some((c) => c.length > 0)) rows.push(row);
+        row = [];
+        cell = "";
+      } else {
+        cell += ch;
+      }
+    }
+    row.push(cell.trim());
+    if (row.some((c) => c.length > 0)) rows.push(row);
+    return rows;
+  }
+
+  function looksLikeCsvStatement(rawText) {
+    const rows = parseCsvRows(rawText);
+    if (rows.length < 2 || rows[0].length < 3) return false;
+    const header = rows[0].map((c) => c.toLowerCase()).join(" | ");
+    const hasDate = /\b(date|fecha|posted|trans)\b/.test(header);
+    const hasMoney = /\b(amount|valor|monto|debit|debito|d[eé]bito|credit|credito|cr[eé]dito|withdrawal|deposit|saldo|balance)\b/.test(header);
+    return hasDate && hasMoney;
+  }
+
+  function parseBankStatementCsv(csvText, sourceName, optionsOrRules) {
+    const table = parseCsvRows(csvText);
+    const currency = detectCurrency(csvText);
+    const opts = resolveStatementOptions(optionsOrRules, currency);
+    const defaultYear = extractStatementYear(csvText);
+    const isCreditCard =
+      opts.accountType === "creditcard" ||
+      (opts.accountType === "auto" && looksLikeCreditCardStatement(csvText));
+
+    if (table.length < 2) {
+      return { currency, openingBalance: null, closingBalance: null, accountType: isCreditCard ? "creditcard" : "checking", rows: [] };
+    }
+
+    const headers = table[0].map((h) => h.toLowerCase().replace(/\*/g, "").trim());
+    const findCol = (re) => headers.findIndex((h) => re.test(h));
+
+    const dateIdx = findCol(/^(?:posted\s*)?(?:trans(?:action)?\s*)?(?:date|fecha)$/);
+    const descIdx = findCol(/^(?:description|descripci[oó]n|concepto|memo|details|narrative|merchant)$/);
+    const payeeIdx = findCol(/^(?:payee|merchant|beneficiario|comercio)$/);
+    const amtIdx = findCol(/^(?:amount|valor|monto|importe|net)$/);
+    const debitIdx = findCol(/^(?:debit|d[eé]bito|debito|withdrawal|withdrawals|cargo|egreso|outflow)$/);
+    const creditIdx = findCol(/^(?:credit|cr[eé]dito|credito|deposit|deposits|abono|ingreso|inflow)$/);
+    const balIdx = findCol(/^(?:balance|saldo|running\s*balance)$/);
+    const refIdx = findCol(/^(?:ref(?:erence)?|referencia|check\s*(?:no|number)?|cheque|id)$/);
+    const catIdx = findCol(/^(?:category|categor[ií]a|tipo)$/);
+    const currIdx = findCol(/^(?:currency|moneda|curr)$/);
+
+    const rows = [];
+    for (let r = 1; r < table.length; r += 1) {
+      const cells = table[r];
+      const rawDate = dateIdx >= 0 ? (cells[dateIdx] || "") : (cells[0] || "");
+      const dateInfo = normalizeTxDate(rawDate, defaultYear, opts.dayFirst);
+      if (!dateInfo) continue;
+
+      const rawDesc = descIdx >= 0 ? (cells[descIdx] || "") : "";
+      const rawPayee = payeeIdx >= 0 ? (cells[payeeIdx] || "") : "";
+      const desc = (rawDesc || rawPayee || "Bank Transaction").replace(/\s+/g, " ").trim();
+      const payee = rawPayee ? rawPayee.replace(/\s+/g, " ").trim() : cleanPayeeName(desc);
+
+      let debit = 0;
+      let credit = 0;
+      if (debitIdx >= 0 || creditIdx >= 0) {
+        const dVal = debitIdx >= 0 ? parseLocalizedAmount(cells[debitIdx], true) : null;
+        const cVal = creditIdx >= 0 ? parseLocalizedAmount(cells[creditIdx], true) : null;
+        debit = dVal !== null ? round2(Math.abs(dVal)) : 0;
+        credit = cVal !== null ? round2(Math.abs(cVal)) : 0;
+      } else if (amtIdx >= 0) {
+        const aVal = parseLocalizedAmount(cells[amtIdx], true);
+        if (aVal === null) continue;
+        if (aVal < 0) {
+          debit = round2(Math.abs(aVal));
+        } else if (aVal > 0) {
+          credit = round2(aVal);
+        }
+      } else {
+        continue;
+      }
+
+      if (debit === 0 && credit === 0) continue;
+
+      const balVal = balIdx >= 0 ? parseLocalizedAmount(cells[balIdx], true) : null;
+      const rowCurr = (currIdx >= 0 && cells[currIdx]) ? cells[currIdx].toUpperCase().slice(0, 3) : currency;
+      const rawCat = catIdx >= 0 ? (cells[catIdx] || "").trim() : "";
+      const isCredit = credit > 0 && debit === 0;
+
+      rows.push({
+        id: "tx_" + Math.random().toString(36).slice(2, 9),
+        source: sourceName || "Bank CSV",
+        date: dateInfo.iso,
+        description: desc,
+        payee: payee,
+        category: rawCat || categorizeTransaction(desc, isCredit, opts.customRules),
+        reference: refIdx >= 0 ? (cells[refIdx] || "").trim() : "",
+        currency: rowCurr || currency,
+        debit: debit,
+        credit: credit,
+        balance: balVal !== null ? round2(balVal) : 0,
+        hasBalance: balVal !== null
+      });
+    }
+
+    return {
+      currency: currency,
+      openingBalance: null,
+      closingBalance: null,
+      accountType: isCreditCard ? "creditcard" : "checking",
+      rows: rows
+    };
+  }
+
+  function flipStatementSigns(rows) {
+    (rows || []).forEach((r) => {
+      const prevDebit = Number(r.debit) || 0;
+      const prevCredit = Number(r.credit) || 0;
+      r.debit = round2(prevCredit);
+      r.credit = round2(prevDebit);
+    });
+    return rows;
+  }
+
+  function parseBankStatementText(rawText, sourceName, optionsOrRules) {
     const text = String(rawText || "").replace(/\r\n/g, "\n").trim();
     const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
     const currency = detectCurrency(text);
-    const dayFirst = currency === "COP" || currency === "EUR" || currency === "MXN" || currency === "CLP" || currency === "PEN";
+    const opts = resolveStatementOptions(optionsOrRules, currency);
+    const dayFirst = opts.dayFirst;
     const defaultYear = extractStatementYear(text);
+    const isCreditCard =
+      opts.accountType === "creditcard" ||
+      (opts.accountType === "auto" && looksLikeCreditCardStatement(text));
 
     const openingBalance = extractSignedLabeledBalance(
       lines,
@@ -405,25 +592,63 @@
     );
 
     const skipLineRe = /^(fecha|date|descripci[oó]n|description|saldo\s+(?:anterior|inicial|final|actual)|opening\s+balance|beginning\s+balance|ending\s+balance|closing\s+balance|total\s+(?:debits|credits|cargos|abonos|deposits|withdrawals)|page\s+\d|p[aá]gina\s+\d)/i;
+    const balanceOrHeaderLineRe = /\b(opening\s+balance|beginning\s+balance|previous\s+balance|ending\s+balance|closing\s+balance|saldo\s+(?:anterior|inicial|final|actual)|account\s+summary|statement\s+period|page\s+\d+\s+of\s+\d+|p[aá]gina\s+\d+\s+de\s+\d+)\b/i;
     const moneyTokenRe = /(?:^|\s)([+-]?\s*\(?(?:US\$|\$|€|£|COP|USD|EUR|MXN|CLP)?\s*(?:\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d{1,2})?\)?-?(?:\s*(?:CR|DB))?)(?=\s|$)/gi;
 
     const rows = [];
     let prevBalance = openingBalance;
     let currentSection = null;
+    let pendingDatedLine = null;
 
     for (let i = 0; i < lines.length; i += 1) {
-      const line = lines[i];
+      let line = lines[i];
       if (SECTION_CREDIT_RE.test(line) && !normalizeTxDate(line, defaultYear, dayFirst)) {
         currentSection = "credit";
+        pendingDatedLine = null;
         continue;
       }
       if (SECTION_DEBIT_RE.test(line) && !normalizeTxDate(line, defaultYear, dayFirst)) {
         currentSection = "debit";
+        pendingDatedLine = null;
         continue;
       }
-      if (skipLineRe.test(line)) continue;
-      const dateInfo = normalizeTxDate(line, defaultYear, dayFirst);
-      if (!dateInfo) continue;
+      if (skipLineRe.test(line)) {
+        pendingDatedLine = null;
+        continue;
+      }
+
+      let dateInfo = normalizeTxDate(line, defaultYear, dayFirst);
+      if (!dateInfo && pendingDatedLine) {
+        const combined = pendingDatedLine + " " + line;
+        const combinedDateInfo = normalizeTxDate(combined, defaultYear, dayFirst);
+        if (combinedDateInfo) {
+          line = combined;
+          dateInfo = combinedDateInfo;
+        }
+        pendingDatedLine = null;
+      }
+
+      if (!dateInfo) {
+        // Multi-line wrapped merchant / location continuation for previous row
+        if (
+          rows.length > 0 &&
+          !rows[rows.length - 1]._hasContinuation &&
+          !balanceOrHeaderLineRe.test(line) &&
+          line.length <= 80 &&
+          /[A-Za-zÀ-ÿ]{2,}/.test(line) &&
+          !/^\d[\d.,\s$€£+-]+$/.test(line)
+        ) {
+          const prevRow = rows[rows.length - 1];
+          prevRow.description = (prevRow.description + " " + line).replace(/\s+/g, " ").trim();
+          prevRow.payee = cleanPayeeName(prevRow.description);
+          const wasCredit = prevRow.credit > 0 && prevRow.debit === 0;
+          if (prevRow.category === "Uncategorized" || prevRow.category === "Income / Deposits") {
+            prevRow.category = categorizeTransaction(prevRow.description, wasCredit, opts.customRules);
+          }
+          prevRow._hasContinuation = true;
+        }
+        continue;
+      }
 
       const rest = dateInfo.rest;
       const tokens = [];
@@ -438,7 +663,11 @@
           tokens.push({ raw: rawTok, val: val, index: tm.index });
         }
       }
-      if (tokens.length === 0) continue;
+      if (tokens.length === 0) {
+        pendingDatedLine = line;
+        continue;
+      }
+      pendingDatedLine = null;
 
       const lastTok = tokens[tokens.length - 1];
       const prevTok = tokens.length >= 2 ? tokens[tokens.length - 2] : null;
@@ -472,7 +701,20 @@
       let isCredit = false;
       const rawLower = amountToken.raw.toLowerCase();
 
-      if (/\bcr\b/.test(rawLower) || /^\+/.test(amountToken.raw)) {
+      if (isCreditCard) {
+        if (
+          /\bcr\b/.test(rawLower) ||
+          amountToken.val < 0 ||
+          /^\(.*\)$/.test(amountToken.raw) ||
+          /-$/.test(rawLower) ||
+          currentSection === "credit" ||
+          /\b(payment\s*(?:thank\s+you)?|autopay|pago\s+tarjeta|abono|refund|reembolso|cashback|credit\s+adjustment)\b/i.test(descPart)
+        ) {
+          isCredit = true;
+        } else {
+          isCredit = false;
+        }
+      } else if (/\bcr\b/.test(rawLower) || /^\+/.test(amountToken.raw)) {
         isCredit = true;
       } else if (/\bdb\b/.test(rawLower) || amountToken.val < 0 || /^\(.*\)$/.test(amountToken.raw) || /-$/.test(rawLower)) {
         isCredit = false;
@@ -494,7 +736,7 @@
         date: dateInfo.iso,
         description: descPart,
         payee: cleanPayeeName(descPart),
-        category: categorizeTransaction(descPart, isCredit, customRules),
+        category: categorizeTransaction(descPart, isCredit, opts.customRules),
         reference: reference,
         currency: currency,
         debit: isCredit ? 0 : round2(absAmt),
@@ -504,10 +746,15 @@
       });
     }
 
+    rows.forEach((r) => {
+      delete r._hasContinuation;
+    });
+
     return {
       currency: currency,
       openingBalance: openingBalance,
       closingBalance: closingBalance,
+      accountType: isCreditCard ? "creditcard" : "checking",
       rows: rows
     };
   }
@@ -684,6 +931,7 @@
   function buildStatementQbo(rows, meta) {
     const list = rows || [];
     const info = meta || {};
+    const isCreditCard = info.accountType === "creditcard";
     const curr = escapeOfx((info.currency || (list[0] && list[0].currency) || "USD").toUpperCase());
     const rec = computeStatementReconciliation(list, info.openingBalance, info.closingBalance);
     const hasClosing = info.closingBalance !== null && info.closingBalance !== undefined && Number.isFinite(Number(info.closingBalance));
@@ -719,6 +967,50 @@
       })
       .join("\n");
 
+    const acctHeader = isCreditCard
+      ? [
+          "<CREDITCARDMSGSRSV1>",
+          "<CCSTMTTRNRS>",
+          "<TRNUID>1",
+          "<STATUS>",
+          "<CODE>0",
+          "<SEVERITY>INFO",
+          "</STATUS>",
+          "<CCSTMTRS>",
+          "<CURDEF>" + curr,
+          "<CCACCTFROM>",
+          "<ACCTID>I2S-CARD",
+          "</CCACCTFROM>"
+        ]
+      : [
+          "<BANKMSGSRSV1>",
+          "<STMTTRNRS>",
+          "<TRNUID>1",
+          "<STATUS>",
+          "<CODE>0",
+          "<SEVERITY>INFO",
+          "</STATUS>",
+          "<STMTRS>",
+          "<CURDEF>" + curr,
+          "<BANKACCTFROM>",
+          "<BANKID>000000000",
+          "<ACCTID>I2S-LOCAL",
+          "<ACCTTYPE>CHECKING",
+          "</BANKACCTFROM>"
+        ];
+
+    const acctFooter = isCreditCard
+      ? [
+          "</CCSTMTRS>",
+          "</CCSTMTTRNRS>",
+          "</CREDITCARDMSGSRSV1>"
+        ]
+      : [
+          "</STMTRS>",
+          "</STMTTRNRS>",
+          "</BANKMSGSRSV1>"
+        ];
+
     return [
       "OFXHEADER:100",
       "DATA:OFXSGML",
@@ -741,35 +1033,23 @@
       "<LANGUAGE>ENG",
       "<INTU.BID>3000",
       "</SONRS>",
-      "</SIGNONMSGSRSV1>",
-      "<BANKMSGSRSV1>",
-      "<STMTTRNRS>",
-      "<TRNUID>1",
-      "<STATUS>",
-      "<CODE>0",
-      "<SEVERITY>INFO",
-      "</STATUS>",
-      "<STMTRS>",
-      "<CURDEF>" + curr,
-      "<BANKACCTFROM>",
-      "<BANKID>000000000",
-      "<ACCTID>I2S-LOCAL",
-      "<ACCTTYPE>CHECKING",
-      "</BANKACCTFROM>",
-      "<BANKTRANLIST>",
-      "<DTSTART>" + dtStart,
-      "<DTEND>" + dtEnd,
-      trns,
-      "</BANKTRANLIST>",
-      "<LEDGERBAL>",
-      "<BALAMT>" + ledgerBal.toFixed(2),
-      "<DTASOF>" + dtEnd,
-      "</LEDGERBAL>",
-      "</STMTRS>",
-      "</STMTTRNRS>",
-      "</BANKMSGSRSV1>",
-      "</OFX>"
-    ].join("\n");
+      "</SIGNONMSGSRSV1>"
+    ]
+      .concat(acctHeader)
+      .concat([
+        "<BANKTRANLIST>",
+        "<DTSTART>" + dtStart,
+        "<DTEND>" + dtEnd,
+        trns,
+        "</BANKTRANLIST>",
+        "<LEDGERBAL>",
+        "<BALAMT>" + ledgerBal.toFixed(2),
+        "<DTASOF>" + dtEnd,
+        "</LEDGERBAL>"
+      ])
+      .concat(acctFooter)
+      .concat(["</OFX>"])
+      .join("\n");
   }
 
   const SAMPLE_INVOICES = [
@@ -832,6 +1112,11 @@
     parseInvoiceText,
     splitMultiInvoiceText,
     looksLikeBankStatement,
+    looksLikeCsvStatement,
+    looksLikeCreditCardStatement,
+    parseCsvRows,
+    parseBankStatementCsv,
+    flipStatementSigns,
     cleanPayeeName,
     categorizeTransaction,
     parseBankStatementText,

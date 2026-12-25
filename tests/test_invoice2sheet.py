@@ -692,6 +692,114 @@ window.addEventListener("DOMContentLoaded", async () => {
         self.assertTrue(rep["ok"], f"Invoice2Sheet QBO/Xero E2E errors:\n{json.dumps(rep, indent=2)}")
         self.assertEqual(len(rep["assertions"]), 6)
 
+    def test_csv_import_credit_card_qbo_multiline_and_date_order(self) -> None:
+        runner = r"""
+window.addEventListener("DOMContentLoaded", async () => {
+  const report = { assertions: [], errors: [] };
+  const check = (name, ok, detail) => {
+    report.assertions.push({ name, ok: Boolean(ok), detail: detail || "" });
+    if (!ok) report.errors.push(name + (detail ? " -> " + detail : ""));
+  };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const blobs = [];
+  const createUrl = URL.createObjectURL;
+  URL.createObjectURL = (blob) => {
+    blobs.push(blob);
+    return createUrl.call(URL, blob);
+  };
+  HTMLAnchorElement.prototype.click = function () {};
+
+  try {
+    // 1. Auto-switch from Invoices mode on CSV statement paste + Flip +/- signs
+    const csvSample = [
+      'Date,Description,Amount',
+      '04/05/2026,"AMAZON.COM*2B8, SEATTLE",-45.50',
+      '04/06/2026,"STRIPE PAYOUT",250.00'
+    ].join("\n");
+    document.getElementById("pasteInput").value = csvSample;
+    document.getElementById("parsePasteBtn").click();
+    await wait(40);
+    const csvRows = window.Invoice2SheetApp.getStatementRows();
+    check(
+      "CSV_statement_auto_switched_and_parsed_quoted_fields",
+      csvRows.length === 2 &&
+        csvRows[0].date === "2026-04-05" &&
+        csvRows[0].description === "AMAZON.COM*2B8, SEATTLE" &&
+        csvRows[0].debit === 45.5 &&
+        csvRows[1].credit === 250,
+      JSON.stringify(csvRows)
+    );
+
+    // Flip +/- button swaps debit and credit
+    document.getElementById("flipSignsBtn").click();
+    await wait(20);
+    check(
+      "Flip_signs_button_swaps_debit_and_credit",
+      csvRows[0].credit === 45.5 && csvRows[0].debit === 0 && csvRows[1].debit === 250,
+      JSON.stringify(csvRows)
+    );
+
+    // 2. Date Order DD/MM + Multi-line PDF description + Credit Card .QBO (<CREDITCARDMSGSRSV1>)
+    document.getElementById("clearAllBtn").click();
+    document.getElementById("dateOrderSelect").value = "dmy";
+    document.getElementById("dateOrderSelect").dispatchEvent(new Event("change"));
+    const ccText2 = [
+      "Chase Sapphire Credit Card Statement",
+      "Opening Balance: $0.00",
+      "04/05/2026  AWS CLOUD SERVICES  $120.00",
+      "SEATTLE WA",
+      "04/06/2026  PAYMENT THANK YOU",
+      "-$120.00",
+      "Closing Balance: $0.00"
+    ].join("\n");
+    document.getElementById("pasteInput").value = ccText2;
+    document.getElementById("parsePasteBtn").click();
+    await wait(30);
+    const ccRows = window.Invoice2SheetApp.getStatementRows();
+    check(
+      "Credit_card_multiline_and_DDMM_date_order",
+      ccRows.length === 2 &&
+        ccRows[0].date === "2026-05-04" &&
+        ccRows[0].description.includes("SEATTLE WA") &&
+        ccRows[0].debit === 120 &&
+        ccRows[1].date === "2026-06-04" &&
+        ccRows[1].credit === 120,
+      JSON.stringify(ccRows)
+    );
+
+    window.Invoice2SheetGate.activateLocalLicenseKey("I2S-PRO-TEST-01HK");
+    const sel = document.getElementById("exportPresetSelect");
+    sel.value = "quickbooks_qbo";
+    sel.dispatchEvent(new Event("change"));
+    document.getElementById("downloadCsvBtn").click();
+    await wait(40);
+    const qboCc = await blobs[0]?.text();
+    check(
+      "Credit_card_QBO_emits_CREDITCARDMSGSRSV1",
+      qboCc?.includes("<CREDITCARDMSGSRSV1>") &&
+        qboCc?.includes("<CCSTMTRS>") &&
+        qboCc?.includes("<CCACCTFROM>") &&
+        qboCc?.includes("<TRNAMT>-120.00") &&
+        qboCc?.includes("<TRNAMT>120.00"),
+      qboCc
+    );
+  } catch (err) {
+    report.errors.push("Exception: " + (err && err.stack ? err.stack : String(err)));
+  } finally {
+    URL.createObjectURL = createUrl;
+  }
+
+  report.ok = report.errors.length === 0;
+  const pre = document.createElement("pre");
+  pre.id = "i2sReport";
+  pre.textContent = JSON.stringify(report);
+  document.body.appendChild(pre);
+});
+"""
+        rep = self.run_browser_e2e(runner)
+        self.assertTrue(rep["ok"], f"Invoice2Sheet CSV/CC E2E errors:\n{json.dumps(rep, indent=2)}")
+        self.assertEqual(len(rep["assertions"]), 4)
+
     def test_agent_skill_cli_extracts_real_pdf_and_formats(self) -> None:
         skill_md = (ROOT / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("name: invoice2sheet-local", skill_md)

@@ -1,11 +1,16 @@
 ---
 name: invoice2sheet-local
-description: Extract structured accounting data (Date, Invoice #, Vendor, Tax ID for US EIN, Colombia NIT/COP, Mexico RFC/MXN, Chile RUT/CLP, EU VAT/EUR, Subtotal, Tax, Total) from local PDF or text invoices into Excel CSV (Standard, Siigo/Alegra, QuickBooks), JSON, or Markdown 100% offline with zero third-party dependencies.
+description: Convert local PDF bank statements (Chase, BofA, Bancolombia, Davivienda) and invoices (US EIN, Colombia NIT/COP, Mexico RFC/MXN, Chile RUT/CLP, Peru RUC/PEN, EU VAT/EUR) into balanced QuickBooks .QBO (OFX), QuickBooks 3-Col CSV, Xero CSV, Excel CSV, Siigo/Alegra, or JSON 100% locally in browser or CLI.
 ---
 
-# Invoice2Sheet Local — Offline Invoice-to-Spreadsheet Agent Skill
+# Invoice2Sheet Local — Bank Statement & Invoice to `.QBO` / CSV Skill
 
-Use this skill whenever a user needs to parse local PDF or text invoices into structured accounting tables, Excel CSV, Siigo/Alegra CSV, QuickBooks CSV, or JSON **without uploading confidential financial documents to external cloud OCR APIs**.
+Use this skill whenever a user needs to parse local PDF **bank statements** or **invoices** into balanced accounting spreadsheets (`QuickBooks .QBO OFX`, `QuickBooks 3-Column CSV`, `Xero Bank/Bill CSV`, `Siigo/Alegra CSV`, UTF-8 BOM Excel `.csv`, or `JSON`) **without uploading confidential financial PDFs to cloud servers or paying $79–$328/yr SaaS subscriptions**.
+
+## Local Browser Engine (Mozilla PDF.js + Balance Reconciliation)
+- **Live Zero-Upload App:** https://juanwar89.github.io/invoice2sheet-local/
+- Auto-detects bank statements vs. invoices, reconstructs table rows locally (`Y/X` alignment + `FlateDecode` fallback), and checks `Opening Balance + Credits - Debits = Closing Balance`.
+- Supports US section statements (`Chase`, `Bank of America`, `CR/DB` suffixes), Colombian banks (`Bancolombia`, `Davivienda` + local auto-tagging for `GMF 4x1000`, `Arriendo`, `Nómina`), and deterministic `<FITID>` deduplication for QuickBooks `.QBO` (OFX Web Connect).
 
 ## Zero-Dependency CLI Usage
 

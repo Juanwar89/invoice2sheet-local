@@ -1,10 +1,10 @@
-# Invoice2Sheet — Local PDF & Text Invoice to Excel CSV Converter
+# Invoice2Sheet — Local PDF Bank Statement & Invoice to `.QBO` / CSV
 
 [![Cloud QA & E2E](https://github.com/Juanwar89/invoice2sheet-local/actions/workflows/cloud_workers.yml/badge.svg)](https://github.com/Juanwar89/invoice2sheet-local/actions/workflows/cloud_workers.yml)
 
 **Live App (Free, Zero Uploads):** https://juanwar89.github.io/invoice2sheet-local/
 
-Extract structured accounting columns (`Date`, `Invoice #`, `Vendor`, `Tax ID / NIT / RFC / RUT / EIN / VAT`, `Currency`, `Subtotal`, `Tax / IVA`, `Total`) from **digital PDF invoices (including `FlateDecode` compressed streams)** and invoice text — **100% locally in your browser with zero server uploads**.
+Convert digital PDF **bank statements** (Chase, Bank of America, Bancolombia, Davivienda) and **invoices** (`Date`, `Invoice #`, `Vendor`, `Tax ID / NIT / RFC / RUT / PEN RUC / EIN / VAT`, `Subtotal`, `Tax / IVA`, `Total`) into **balanced QuickBooks `.QBO` (OFX Web Connect), QuickBooks 3-Column CSV, Xero CSV, Excel CSV, and Siigo / Alegra spreadsheets** — **100% locally in your browser with bundled Mozilla PDF.js and zero server uploads**.
 
 ## Key Capabilities
 - **Zero Financial Data Leakage:** Invoices, client names, and Tax IDs never leave your computer. Uses native browser `DecompressionStream('deflate')` to read PDF text streams offline.

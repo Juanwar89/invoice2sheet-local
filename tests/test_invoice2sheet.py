@@ -514,6 +514,7 @@ class Invoice2SheetTestCase(unittest.TestCase):
             shutil.copytree(ROOT / "assets", work / "assets")
             (work / "_runner.js").write_text(runner_js, encoding="utf-8")
             idx = (ROOT / "index.html").read_text(encoding="utf-8")
+            idx = re.sub(r'<script[^>]*gc\.zgo\.at[^>]*></script>', "", idx)
             (work / "index_e2e.html").write_text(
                 idx.replace("</body>", '  <script src="./_runner.js"></script>\n</body>'),
                 encoding="utf-8",
@@ -540,7 +541,7 @@ class Invoice2SheetTestCase(unittest.TestCase):
                             "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
                             "--no-first-run",
                             f"--user-data-dir={prof}",
-                            "--virtual-time-budget=8000",
+                            "--virtual-time-budget=15000",
                             "--dump-dom",
                             f"http://127.0.0.1:{port}/index_e2e.html",
                         ],

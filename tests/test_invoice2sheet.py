@@ -480,10 +480,15 @@ window.addEventListener("DOMContentLoaded", async () => {{
 
 class Invoice2SheetTestCase(unittest.TestCase):
     def test_security_and_i18n_parity(self) -> None:
-        html = (ROOT / "index.html").read_text(encoding="utf-8")
-        self.assertIsNone(re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html, re.I))
-        self.assertIsNone(re.search(r"\son[a-z]+\s*=", html, re.I))
-        self.assertIsNone(re.search(r"\sstyle\s*=", html, re.I))
+        for page_name in ("index.html", "pdf-bank-statement-to-qbo.html", "dian-cfdi-excel.html"):
+            page_path = ROOT / page_name
+            self.assertTrue(page_path.is_file(), f"Missing {page_name}")
+            html = page_path.read_text(encoding="utf-8")
+            self.assertIsNone(re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html, re.I))
+            self.assertIsNone(re.search(r"\son[a-z]+\s*=", html, re.I))
+            self.assertIsNone(re.search(r"\sstyle\s*=", html, re.I))
+        sitemap = (ROOT / "sitemap.xml").read_text(encoding="utf-8")
+        self.assertIn("pdf-bank-statement-to-qbo.html", sitemap)
 
         for js_name in ("pdf_local.js", "extractor.js", "license_gate.js", "app.js"):
             src = (ROOT / "assets" / js_name).read_text(encoding="utf-8")
@@ -739,6 +744,21 @@ window.addEventListener("DOMContentLoaded", async () => {
       JSON.stringify(csvRows)
     );
 
+    // Free 3-row .QBO test import works without Pro license
+    const selFree = document.getElementById("exportPresetSelect");
+    selFree.value = "quickbooks_qbo";
+    selFree.dispatchEvent(new Event("change"));
+    document.getElementById("downloadCsvBtn").click();
+    await wait(40);
+    const freeTrialQbo = await blobs[0]?.text();
+    check(
+      "Free_3row_QBO_trial_import_allowed",
+      window.Invoice2SheetGate.isProUnlocked() === false &&
+        freeTrialQbo?.includes("OFXHEADER:100") &&
+        freeTrialQbo?.includes("<TRNAMT>"),
+      freeTrialQbo
+    );
+
     // 2. Date Order DD/MM + Multi-line PDF description + Credit Card .QBO (<CREDITCARDMSGSRSV1>)
     document.getElementById("clearAllBtn").click();
     document.getElementById("dateOrderSelect").value = "dmy";
@@ -773,7 +793,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     sel.dispatchEvent(new Event("change"));
     document.getElementById("downloadCsvBtn").click();
     await wait(40);
-    const qboCc = await blobs[0]?.text();
+    const qboCc = await blobs[1]?.text();
     check(
       "Credit_card_QBO_emits_CREDITCARDMSGSRSV1",
       qboCc?.includes("<CREDITCARDMSGSRSV1>") &&
@@ -798,7 +818,7 @@ window.addEventListener("DOMContentLoaded", async () => {
 """
         rep = self.run_browser_e2e(runner)
         self.assertTrue(rep["ok"], f"Invoice2Sheet CSV/CC E2E errors:\n{json.dumps(rep, indent=2)}")
-        self.assertEqual(len(rep["assertions"]), 4)
+        self.assertEqual(len(rep["assertions"]), 5)
 
     def test_agent_skill_cli_extracts_real_pdf_and_formats(self) -> None:
         skill_md = (ROOT / "SKILL.md").read_text(encoding="utf-8")

@@ -2,8 +2,8 @@
   "use strict";
 
   // Freemium / Pro one-time lifetime license gate with deterministic Base-36 checksum validation.
-  // Free tier exports up to 5 invoices or 15 statement rows per export with live preview & reconciliation.
-  // Pro ($9 one-time) unlocks unlimited exports + QuickBooks & Siigo/Alegra CSV templates.
+  // Free tier exports up to 5 invoices / 15 statement rows (Standard CSV) and up to 3 rows for .QBO/Xero/Siigo test imports.
+  // Pro ($9 one-time) unlocks unlimited exports + QuickBooks, Xero & Siigo/Alegra templates.
 
   const LICENSE_STORAGE_KEY = "i2s_pro_license_v1";
   const ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -13,6 +13,7 @@
     freeMaxBatchFiles: 5,
     freeMaxExportInvoices: 5,
     freeMaxExportStatementRows: 15,
+    freeMaxPresetTestRows: 3,
     lifetimePriceUsd: 9,
     billingModel: "one_time",
     polarCheckoutUrl: "https://ko-fi.com/s/c49de87fb8",
@@ -54,7 +55,10 @@
   function canExportRows(mode, rowCount, preset) {
     if (isProUnlocked()) return { ok: true };
     if (preset && preset !== "standard") {
-      return { ok: false, reason: "preset_pro" };
+      if (rowCount > 0 && rowCount <= PRO_CONFIG.freeMaxPresetTestRows) {
+        return { ok: true, isTrialSample: true };
+      }
+      return { ok: false, reason: "preset_pro", limit: PRO_CONFIG.freeMaxPresetTestRows };
     }
     const limit = mode === "statements"
       ? PRO_CONFIG.freeMaxExportStatementRows

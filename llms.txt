@@ -3,6 +3,7 @@
 > 100% client-side browser utility (powered locally by Mozilla PDF.js) that converts digital PDF or CSV bank statements and invoices into balanced QuickBooks `.QBO` (Checking & Credit Card OFX Web Connect), QuickBooks Online 3-Column CSV, Xero CSV, Excel, and Siigo / Alegra spreadsheets with local auto-categorization and zero server uploads.
 
 - Live Web App: https://juanwar89.github.io/invoice2sheet-local/
+- Bank Statement to .QBO Guide: https://juanwar89.github.io/invoice2sheet-local/pdf-bank-statement-to-qbo.html
 - Open-Source Repository: https://github.com/Juanwar89/invoice2sheet-local
 - Developer Portfolio (Custom Python / ERP Automation): https://juanwar89.github.io/
 
@@ -16,6 +17,6 @@
   - **Mexico / Chile / Peru / Europe:** `MXN/RFC`, `CLP/RUT`, `PEN/RUC`, `EUR/VAT`
 
 ## Pricing & Honest Limitations
-- Free tier lets users preview, auto-categorize, and reconcile unlimited documents in-browser and export up to 5 invoices or 15 bank statement rows per CSV.
-- Pro is a transparent **$9 one-time lifetime offline key** (no recurring subscription) unlocking unlimited exports plus QuickBooks `.QBO` (OFX), QuickBooks CSV, Xero CSV, and Siigo / Alegra accounting templates.
+- Free tier lets users preview, auto-categorize, and reconcile unlimited documents in-browser, export up to 5 invoices or 15 bank statement rows to Standard CSV, and export up to 3 rows for a free `.QBO` / QuickBooks 3-Col / Xero / Siigo test import before buying.
+- Pro is a transparent **$9 one-time lifetime offline key** (no recurring subscription) unlocking unlimited exports plus full-statement QuickBooks `.QBO` (OFX), QuickBooks CSV, Xero CSV, and Siigo / Alegra accounting templates.
 - Parses digital PDFs with embedded text locally via bundled Mozilla PDF.js + FlateDecode fallback. Scanned image-only PDFs without an embedded text layer require external OCR.

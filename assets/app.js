@@ -73,7 +73,7 @@
       supportLink: "Ko-fi",
       proModalTitle: "Invoice2Sheet Pro — $9 One-Time",
       proModalDesc:
-        "Preview & reconcile unlimited PDFs free. Free export covers up to 5 invoices or 15 statement rows. One-time $9 license (no subscription) unlocks:",
+        "Preview & reconcile unlimited PDFs free. Export up to 5 invoices / 15 CSV rows, or run a 3-row .QBO / Xero / Siigo test import free. One-time $9 license (no subscription) unlocks:",
       proFeat1: "Unlimited invoice & bank statement CSV exports",
       proFeat2: "QuickBooks .QBO (OFX Web Connect), QuickBooks 3-Col CSV, Xero CSV & Siigo / Alegra (Colombia) templates",
       proFeat3: "Offline lifetime key (no account login, no recurring billing trap)",
@@ -82,7 +82,7 @@
       requestCustomBtn: "Custom script inquiry",
       earlyAccessBtn: "Get Lifetime Key ($9 once)",
       emptyTable: "No rows yet. Drop PDF/text files above or click 'Load sample data'.",
-      proRequiredToast: "QuickBooks .QBO, Xero & Siigo templates require a $9 one-time Pro key.",
+      proRequiredToast: "Free .QBO / Xero / Siigo test import covers up to 3 rows. Unlock $9 lifetime Pro for full statements.",
       qboStatementsOnlyToast: "QuickBooks .QBO (OFX) applies to Bank Statements — switch to Bank Statements or pick QuickBooks 3-Col CSV.",
       exportCapToast: "Free export covers up to 5 invoices / 15 statement rows. Unlock $9 lifetime Pro for full export.",
       batchCappedToast: "Free mode processes 5 files per drop. Unlock $9 lifetime Pro for unlimited drops.",
@@ -158,7 +158,7 @@
       supportLink: "Ko-fi",
       proModalTitle: "Invoice2Sheet Pro — $9 Pago Único",
       proModalDesc:
-        "Previsualiza y cuadra PDFs gratis. La exportación gratis cubre hasta 5 facturas o 15 movimientos. La llave Pro ($9 una vez, sin suscripción) habilita:",
+        "Previsualiza y cuadra PDFs gratis. Exporta hasta 5 facturas / 15 movimientos CSV, o prueba hasta 3 filas en .QBO / Xero / Siigo gratis. La llave Pro ($9 pago único) habilita:",
       proFeat1: "Exportación CSV ilimitada de facturas y extractos bancarios",
       proFeat2: "QuickBooks .QBO (OFX Web Connect), QuickBooks 3 columnas, Xero CSV y plantillas Siigo / Alegra",
       proFeat3: "Llave vitalicia offline (sin crear cuentas ni cobros recurrentes)",
@@ -167,7 +167,7 @@
       requestCustomBtn: "Cotizar script a medida",
       earlyAccessBtn: "Obtener llave vitalicia ($9)",
       emptyTable: "Sin filas aún. Arrastra PDFs arriba o pulsa 'Cargar datos de prueba'.",
-      proRequiredToast: "Las plantillas QuickBooks .QBO, Xero y Siigo requieren llave Pro ($9 pago único).",
+      proRequiredToast: "La prueba gratis de .QBO / Xero / Siigo cubre hasta 3 filas. Activa Pro ($9 único) para extractos completos.",
       qboStatementsOnlyToast: "QuickBooks .QBO (OFX) es para Extractos Bancarios — cambia a Extractos o elige QuickBooks 3-Col CSV.",
       exportCapToast: "El modo gratis exporta hasta 5 facturas o 15 movimientos. Activa Pro ($9 pago único).",
       batchCappedToast: "El modo gratis procesa 5 archivos por lote. Pro ($9 pago único) habilita lotes ilimitados.",
@@ -266,7 +266,7 @@
     const unlocked = Gate.isProUnlocked();
     byId("batchLimitPill").textContent = unlocked
       ? (state.lang === "es" ? "Pro activo · Exportación ilimitada" : "Pro Active · Unlimited exports")
-      : (state.lang === "es" ? "Gratis: 5 facturas / 15 mov." : "Free: 5 invoices / 15 rows");
+      : (state.lang === "es" ? "Gratis: 5 fact / 15 mov CSV · 3 mov .QBO prueba" : "Free: 5 inv / 15 CSV · 3-row .QBO test");
     byId("openProModalBtn").textContent = unlocked ? "Pro Active" : tr("proBtn");
     const statusEl = byId("proStatusText");
     if (unlocked) {

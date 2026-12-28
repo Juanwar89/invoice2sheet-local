@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Convert PDF &amp; CSV Bank Statements to QuickBooks .QBO Locally ($9 Once, Zero Cloud)</title>
+  <meta name="description" content="Convert Chase, Bank of America, Amex, Bancolombia, and Davivienda PDF or CSV statements to balanced QuickBooks .QBO (OFX), QuickBooks 3-Col CSV, and Xero CSV locally in your browser. Includes Credit Card Flip +/- and 3-row free .QBO test import.">
+  <link rel="canonical" href="https://juanwar89.github.io/invoice2sheet-local/pdf-bank-statement-to-qbo.html">
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link rel="stylesheet" href="./assets/styles.css">
+</head>
+<body>
+  <header class="appbar">
+    <div class="appbar-left">
+      <a href="./?mode=statements" class="app-mark" aria-label="Invoice2Sheet">I2S</a>
+      <div class="app-title-group">
+        <strong class="app-title">Invoice2Sheet</strong>
+        <span class="app-sub">Local PDF &amp; CSV Bank Statement to QuickBooks .QBO Converter</span>
+      </div>
+    </div>
+    <div class="appbar-right">
+      <a href="./?mode=statements" class="btn btn-solid">Open Bank Statement Converter</a>
+      <a href="https://ko-fi.com/s/c49de87fb8" target="_blank" rel="noopener noreferrer" class="btn btn-subtle">Lifetime Pro ($9 once)</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="sheet-panel">
+      <div class="sheet-head">
+        <div class="sheet-meta">
+          <h1>Convert PDF &amp; CSV Bank Statements to QuickBooks .QBO Without Cloud Uploads or $328/yr Traps</h1>
+          <span class="sheet-hint">Runs 100% client-side with bundled Mozilla PDF.js. Your financial files never leave your computer.</span>
+        </div>
+        <div class="sheet-head-right">
+          <a href="./?mode=statements" class="btn btn-dark btn-sm">Launch Statement Mode →</a>
+        </div>
+      </div>
+
+      <div class="notes-section">
+        <div class="notes-list">
+          <div class="note-row">
+            <h2>1. Verify your QuickBooks .QBO import free (3-row test) before paying $9</h2>
+            <p>Never buy a converter blind. Switch Invoice2Sheet to <a href="./?mode=statements" class="fb-link">Bank Statements mode</a>, drop your PDF or CSV statement, check the mathematical tie-out (<code>Opening + Credits - Debits = Closing</code>), and export up to <strong>3 rows to .QBO, QuickBooks 3-Col CSV, Xero CSV, or Siigo CSV for $0</strong> so you can verify QuickBooks imports cleanly before unlocking full-statement exports for <strong>$9 one-time</strong>.</p>
+          </div>
+
+          <div class="note-row">
+            <h2>2. Fixes the #1 QuickBooks credit card .QBO headache: inverted signs</h2>
+            <p>Credit card PDFs and CSV exports often list charges as positive numbers, causing QuickBooks Desktop and Online to import purchases as payments. In Invoice2Sheet Bank Statements mode, switch <strong>Account → Credit Card</strong> to emit proper <code>&lt;CREDITCARDMSGSRSV1&gt;&lt;CCSTMTRS&gt;&lt;CCACCTFROM&gt;</code> OFX headers, and click <strong>Flip +/-</strong> if your source CSV or PDF reversed debits and credits.</p>
+          </div>
+
+          <div class="note-row">
+            <h2>3. Multi-line wrapped PDF rows &amp; MM/DD vs DD/MM dates</h2>
+            <p>Digital bank PDFs frequently wrap merchant city/state lines below the transaction row and use ambiguous dates like <code>04/05/2026</code>. Invoice2Sheet reconstructs rows by Y/X coordinates using local Mozilla PDF.js, merges wrapped merchant continuation lines automatically, deduplicates via deterministic <code>&lt;FITID&gt;</code> hashes, and lets you lock <strong>Dates → MM/DD or DD/MM</strong>.</p>
+          </div>
+
+          <div class="note-row">
+            <h2>4. Honest pricing &amp; technical limits vs cloud SaaS</h2>
+            <p>Cloud converters charge $15–$50/month or $328/year upfront while storing client bank statements on third-party servers. Invoice2Sheet runs locally in your browser with open-source code on <a href="https://github.com/Juanwar89/invoice2sheet-local" target="_blank" rel="noopener noreferrer" class="fb-link">GitHub</a> for a single <strong>$9 lifetime key</strong>. <em>Honest limit:</em> only digital PDFs with selectable text and CSV files are parsed directly in-browser; image-only scanned PDFs require external OCR first.</p>
+          </div>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <footer class="footer container">
+    <span>Invoice2Sheet v2.4 · 100% Client-Side PDF.js &amp; CSV Utility</span>
+    <div class="footer-links">
+      <a href="./?mode=statements">Open Bank Statement Converter</a>
+      <a href="./dian-cfdi-excel.html">Guía DIAN / CFDI / RUT</a>
+      <a href="https://github.com/Juanwar89/invoice2sheet-local" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a href="https://ko-fi.com/s/c49de87fb8" target="_blank" rel="noopener noreferrer">Pro Lifetime ($9)</a>
+    </div>
+  </footer>
+
+  <script data-goatcounter="https://juanwar89.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>

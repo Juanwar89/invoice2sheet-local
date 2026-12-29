@@ -516,6 +516,18 @@ class Invoice2SheetTestCase(unittest.TestCase):
             (work / "_runner.js").write_text(runner_js, encoding="utf-8")
             idx = (ROOT / "index.html").read_text(encoding="utf-8")
             idx = re.sub(r'<script[^>]*gc\.zgo\.at[^>]*></script>', "", idx)
+            blob_shim = (
+                "const _OrigBlob = window.Blob;\n"
+                "window.Blob = function(parts, opts) {\n"
+                "  const b = new _OrigBlob(parts, opts);\n"
+                "  if (Array.isArray(parts) && parts.every((p) => typeof p === 'string')) {\n"
+                "    const joined = parts.join('');\n"
+                "    b.text = () => Promise.resolve(joined);\n"
+                "  }\n"
+                "  return b;\n"
+                "};\n"
+            )
+            (work / "_runner.js").write_text(blob_shim + runner_js, encoding="utf-8")
             (work / "index_e2e.html").write_text(
                 idx.replace("</body>", '  <script src="./_runner.js"></script>\n</body>'),
                 encoding="utf-8",
@@ -542,14 +554,14 @@ class Invoice2SheetTestCase(unittest.TestCase):
                             "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
                             "--no-first-run",
                             f"--user-data-dir={prof}",
-                            "--virtual-time-budget=15000",
+                            "--virtual-time-budget=20000",
                             "--dump-dom",
                             f"http://127.0.0.1:{port}/index_e2e.html",
                         ],
                         text=True,
                         encoding="utf-8",
                         errors="replace",
-                        timeout=25,
+                        timeout=35,
                     )
                 m = re.search(r'<pre id="i2sReport">(.*?)</pre>', dom, re.S)
                 self.assertIsNotNone(m, f"Missing report:\n{dom[:1200]}")

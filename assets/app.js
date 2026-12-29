@@ -13,8 +13,8 @@
       proBtn: "Pro ($9 once)",
       loadSampleBtn: "Load sample data",
       dropTitle: "Add PDF or text invoices",
-      dropTitleStatements: "Add PDF or CSV bank statements",
-      dropDesc: "Drag files here (.pdf, .csv, .txt, .eml) or select from disk.",
+      dropTitleStatements: "Add PDF, CSV, or .QBO/.OFX bank statements",
+      dropDesc: "Drag files here (.pdf, .csv, .qbo, .ofx, .txt) or select from disk.",
       pickFilesBtn: "Choose files",
       pasteTitle: "Paste raw invoice or statement text",
       parsePasteBtn: "Parse text",
@@ -89,7 +89,8 @@
       feedbackPrompt: "Useful for your workflow?",
       starCta: "★ Star on GitHub",
       reportFormatCta: "Report unparsed PDF / Feedback",
-      autoSwitchedStatement: "Bank statement detected — switched to Bank Statements mode"
+      autoSwitchedStatement: "Bank statement detected — switched to Bank Statements mode",
+      autoSwitchedOfx: "OFX/QBO file detected — switched to Bank Statements (.QBO repair)"
     },
     es: {
       privacyBadge: "Motor local PDF.js · tus archivos no salen del PC",
@@ -98,8 +99,8 @@
       proBtn: "Pro ($9 único)",
       loadSampleBtn: "Cargar datos de prueba",
       dropTitle: "Agregar facturas PDF o texto",
-      dropTitleStatements: "Agregar extractos bancarios PDF o CSV",
-      dropDesc: "Arrastra archivos aquí (.pdf, .csv, .txt, .eml) o selecciónalos del disco.",
+      dropTitleStatements: "Agregar extractos PDF, CSV o .QBO/.OFX",
+      dropDesc: "Arrastra archivos aquí (.pdf, .csv, .qbo, .ofx, .txt) o selecciónalos del disco.",
       pickFilesBtn: "Elegir archivos",
       pasteTitle: "Pegar texto de factura o extracto",
       parsePasteBtn: "Procesar texto",
@@ -174,7 +175,8 @@
       feedbackPrompt: "¿Te sirvió la extracción?",
       starCta: "★ Dar estrella en GitHub",
       reportFormatCta: "Reportar PDF no leído / Dejar comentario",
-      autoSwitchedStatement: "Extracto bancario detectado — cambiado a modo Extractos"
+      autoSwitchedStatement: "Extracto bancario detectado — cambiado a modo Extractos",
+      autoSwitchedOfx: "Archivo OFX/QBO detectado — cambiado a modo Extractos (reparación .QBO)"
     }
   };
 
@@ -188,6 +190,8 @@
     statementCurrency: "USD",
     statementAccountType: "checking",
     statementDateOrder: "auto",
+    statementIntuBid: "3000",
+    ol222Audit: null,
     toastTimer: null
   };
 
@@ -351,6 +355,17 @@
           el("strong", { textContent: fmtMoney(rec.netChange, curr) + " " + curr })
         ])
       );
+      if (state.ol222Audit) {
+        const cnt = state.ol222Audit.issueCount || 0;
+        bar.appendChild(
+          el("div", { className: "sum-chip" }, [
+            cnt > 0
+              ? (state.lang === "es" ? "OL-222 reparables:" : "OL-222 fixes ready:")
+              : "OFX/QBO:",
+            el("strong", { textContent: cnt > 0 ? String(cnt) : "OK" })
+          ])
+        );
+      }
     } else {
       const byCurr = {};
       rows.forEach((r) => {
@@ -558,10 +573,21 @@
       dateOrder: state.statementDateOrder,
       accountType: state.statementAccountType === "creditcard" ? "creditcard" : "auto"
     };
-    const isCsv = Ext.looksLikeCsvStatement(rawText);
-    const parsed = isCsv
+    const isOfx = Ext.looksLikeOfxQbo(rawText);
+    const isCsv = !isOfx && Ext.looksLikeCsvStatement(rawText);
+    const parsed = isOfx
+      ? Ext.parseOfxQboStatement(rawText, sourceName)
+      : isCsv
       ? Ext.parseBankStatementCsv(rawText, sourceName, opts)
       : Ext.parseBankStatementText(rawText, sourceName, opts);
+    if (isOfx) {
+      state.ol222Audit = parsed.ol222Audit || null;
+      if (parsed.intuBid && /^(3000|2430)$/.test(parsed.intuBid)) {
+        state.statementIntuBid = parsed.intuBid;
+        const bidInp = byId("intuBidInput");
+        if (bidInp) bidInp.value = parsed.intuBid;
+      }
+    }
     if (parsed.currency) state.statementCurrency = parsed.currency;
     if (parsed.accountType === "creditcard") {
       state.statementAccountType = "creditcard";
@@ -601,6 +627,7 @@
 
     let added = 0;
     let autoSwitched = false;
+    let isOfxFile = false;
     let hadEmptyPdf = false;
     for (let i = 0; i < toProcess.length; i += 1) {
       const file = toProcess[i];
@@ -613,7 +640,19 @@
         rawText = await file.text();
       }
 
-      if (state.mode === "invoices" && rawText && (Ext.looksLikeCsvStatement(rawText) || Ext.looksLikeBankStatement(rawText))) {
+      if (state.mode === "invoices" && rawText && Ext.looksLikeOfxQbo(rawText)) {
+        const probeOfx = Ext.parseOfxQboStatement(rawText, file.name);
+        if (probeOfx.rows.length >= 1) {
+          setMode("statements");
+          const presetSel = byId("exportPresetSelect");
+          if (presetSel) {
+            presetSel.value = "quickbooks_qbo";
+            updateExportBtnLabel();
+          }
+          autoSwitched = true;
+          isOfxFile = true;
+        }
+      } else if (state.mode === "invoices" && rawText && (Ext.looksLikeCsvStatement(rawText) || Ext.looksLikeBankStatement(rawText))) {
         const probe = Ext.looksLikeCsvStatement(rawText)
           ? Ext.parseBankStatementCsv(rawText, file.name, { dateOrder: state.statementDateOrder })
           : Ext.parseBankStatementText(rawText, file.name, { dateOrder: state.statementDateOrder });
@@ -657,7 +696,7 @@
     }
     showToast(
       autoSwitched
-        ? tr("autoSwitchedStatement") + " (" + added + ")"
+        ? (isOfxFile ? tr("autoSwitchedOfx") : tr("autoSwitchedStatement")) + " (" + added + ")"
         : state.lang === "es"
         ? added + (state.mode === "statements" ? " movimiento(s) extraídos" : " factura(s) procesadas")
         : added + (state.mode === "statements" ? " transaction(s) extracted" : " invoice(s) extracted")
@@ -680,6 +719,23 @@
     const input = byId("pasteInput");
     const raw = String(input.value || "").trim();
     if (!raw) return;
+
+    if (state.mode === "invoices" && Ext.looksLikeOfxQbo(raw)) {
+      const probeOfx = Ext.parseOfxQboStatement(raw, "Pasted OFX/QBO");
+      if (probeOfx.rows.length >= 1) {
+        setMode("statements");
+        const presetSel = byId("exportPresetSelect");
+        if (presetSel) {
+          presetSel.value = "quickbooks_qbo";
+          updateExportBtnLabel();
+        }
+        const count = appendStatementText(raw, "Pasted OFX/QBO");
+        input.value = "";
+        renderTable();
+        showToast(tr("autoSwitchedOfx") + " (" + count + ")");
+        return;
+      }
+    }
 
     if (state.mode === "invoices" && (Ext.looksLikeCsvStatement(raw) || Ext.looksLikeBankStatement(raw))) {
       const probe = Ext.looksLikeCsvStatement(raw)
@@ -731,11 +787,15 @@
 
     const day = new Date().toISOString().slice(0, 10);
     if (preset === "quickbooks_qbo") {
+      const bidInp = byId("intuBidInput");
+      const rawBid = bidInp ? bidInp.value : state.statementIntuBid;
+      const intuBid = String(rawBid || "3000").replace(/[^0-9]/g, "") || "3000";
       const qbo = Ext.buildStatementQbo(rows, {
         currency: state.statementCurrency,
         openingBalance: state.openingBalance,
         closingBalance: state.closingBalance,
-        accountType: state.statementAccountType
+        accountType: state.statementAccountType,
+        intuBid
       });
       downloadBlob("statements-quickbooks-" + day + ".qbo", qbo, "application/vnd.intu.qbo;charset=utf-8");
       showToast("QuickBooks .QBO downloaded");
@@ -788,6 +848,13 @@
     if (byId("dateOrderSelect")) {
       byId("dateOrderSelect").addEventListener("change", (e) => {
         state.statementDateOrder = e.target.value || "auto";
+      });
+    }
+    if (byId("intuBidInput")) {
+      byId("intuBidInput").addEventListener("change", (e) => {
+        const clean = String(e.target.value || "").replace(/[^0-9]/g, "");
+        state.statementIntuBid = clean || "3000";
+        e.target.value = state.statementIntuBid;
       });
     }
     if (byId("flipSignsBtn")) {
@@ -854,6 +921,7 @@
         state.openingBalance = null;
         state.closingBalance = null;
         state.statementAccountType = "checking";
+        state.ol222Audit = null;
         if (byId("accountTypeSelect")) byId("accountTypeSelect").value = "checking";
       } else {
         state.rows = [];

@@ -8,7 +8,13 @@
   </url>
   <url>
     <loc>https://juanwar89.github.io/invoice2sheet-local/pdf-bank-statement-to-qbo.html</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://juanwar89.github.io/invoice2sheet-local/fix-qbo-ol-222.html</loc>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>

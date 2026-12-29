@@ -8,6 +8,7 @@ Convert digital PDF or CSV **bank & credit-card statements** (Chase, Bank of Ame
 
 ## Key Capabilities
 - **Zero Financial Data Leakage:** Invoices, bank CSVs, client names, and Tax IDs never leave your computer. Uses bundled Mozilla PDF.js + native browser `DecompressionStream('deflate')` offline.
+- **QuickBooks `.QBO` `OL-222` Repair & `INTU.BID` Selector:** Drop `.qbo`, `.ofx`, or `.qfx` files to detect and fix unescaped `&`, `<NAME>` strings >32 chars, missing `OFXHEADER:100` headers, duplicate `<FITID>` tags, and configurable `<INTU.BID>` bank codes locally.
 - **Credit Card `.QBO`, Sign Flip & Multi-Line PDF Parsing:** Supports Checking (`<BANKMSGSRSV1>`) and Credit Card (`<CREDITCARDMSGSRSV1>`) OFX Web Connect exports, 1-click `Flip +/-` sign inversion for backwards credit card imports, multi-line wrapped merchant descriptions, and explicit `MM/DD` vs `DD/MM` date ordering.
 - **Multi-Locale Currency & Tax Engine:** Parses **US** (`$1,242.00 USD`, `EIN`), **Colombia** (`$ 450.000 COP`, `NIT`, `IVA 19%`), **Mexico** (`$1,160.00 MXN`, `RFC`), **Chile** (`$119.000 CLP`, `RUT`), and **Europe** (`952,00 EUR`, `VAT`) formats without rounding corruption.
 - **Excel-Ready Export:** UTF-8 BOM `.csv` opens cleanly in Microsoft Excel and Google Sheets, alongside `.json` export and inline cell editing.

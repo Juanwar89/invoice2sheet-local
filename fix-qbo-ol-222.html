@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fix QuickBooks Error OL-222 &amp; Repair .OFX / .QFX / .QBO Files Locally</title>
+  <meta name="description" content="Repair QuickBooks Desktop Error OL-222 locally in your browser without uploading client bank data: fix unescaped &amp; characters, 32-char &lt;NAME&gt; limits, missing OFXHEADER:100, and INTU.BID bank codes.">
+  <link rel="canonical" href="https://juanwar89.github.io/invoice2sheet-local/fix-qbo-ol-222.html">
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link rel="stylesheet" href="./assets/styles.css">
+</head>
+<body>
+  <header class="appbar">
+    <div class="appbar-left">
+      <a href="./?mode=statements" class="app-mark" aria-label="Invoice2Sheet">I2S</a>
+      <div class="app-title-group">
+        <strong class="app-title">Invoice2Sheet</strong>
+        <span class="app-sub">Local .QBO OL-222 Validator, OFX/QFX Converter &amp; INTU.BID Fixer</span>
+      </div>
+    </div>
+    <div class="appbar-right">
+      <a href="./?mode=statements" class="btn btn-solid">Open .QBO Repair &amp; Converter</a>
+      <a href="https://ko-fi.com/s/c49de87fb8" target="_blank" rel="noopener noreferrer" class="btn btn-subtle">Lifetime Pro ($9 once)</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="sheet-panel">
+      <div class="sheet-head">
+        <div class="sheet-meta">
+          <h1>Fix QuickBooks Error OL-222 (.QBO / .OFX / .QFX) Without Uploading Bank Files</h1>
+          <span class="sheet-hint">100% client-side SGML sanitizer &amp; statement reconciler. Verify up to 3 rows free before unlocking unlimited exports ($9 once).</span>
+        </div>
+        <div class="sheet-head-right">
+          <a href="./?mode=statements" class="btn btn-dark btn-sm">Repair a .QBO / .OFX File →</a>
+        </div>
+      </div>
+
+      <div class="notes-section">
+        <div class="notes-list">
+          <div class="note-row">
+            <h2>1. Why QuickBooks throws Error OL-222 on Web Connect files</h2>
+            <p>QuickBooks Desktop rejects <code>.qbo</code> imports with <strong>OL-222</strong> whenever the OFX 1.02 SGML file contains an unescaped ampersand (<code>&amp;</code> instead of <code>&amp;amp;</code>), control characters, a <code>&lt;NAME&gt;</code> tag longer than 32 characters, missing <code>OFXHEADER:100</code> lines (common when renaming <code>.qfx</code>/<code>.ofx</code> to <code>.qbo</code>), or an unrecognized <code>&lt;INTU.BID&gt;</code>.</p>
+          </div>
+
+          <div class="note-row">
+            <h2>2. Automatic local audit &amp; safe 32-character truncation</h2>
+            <p>Drop or paste any <code>.qbo</code>, <code>.ofx</code>, or <code>.qfx</code> file into <a href="./?mode=statements" class="fb-link">Invoice2Sheet</a>. It flags repairable OL-222 issues immediately, escapes <code>&amp;</code>/<code>&lt;</code>/<code>&gt;</code> without breaking entities when clamping <code>&lt;NAME&gt;</code> to 32 chars, regenerates deterministic unique <code>&lt;FITID&gt;</code> tags, and writes strict 9-line OFX 1.02 SGML headers.</p>
+          </div>
+
+          <div class="note-row">
+            <h2>3. Set your INTU.BID code &amp; Account Type before export</h2>
+            <p>Use the <strong>INTU.BID</strong> field in Bank Statements mode (defaults to <code>3000</code> Wells Fargo / Generic QuickBooks or <code>2430</code> Chase, or enter any numeric BID from your <code>FIDIR.txt</code>), switch <strong>Account → Credit Card</strong> when needed for <code>&lt;CREDITCARDMSGSRSV1&gt;</code>, and run <strong>Flip +/-</strong> if charges imported backwards.</p>
+          </div>
+
+          <div class="note-row">
+            <h2>4. Zero-upload privacy &amp; honest limits</h2>
+            <p>All parsing and repair run locally in your browser with open-source code on <a href="https://github.com/Juanwar89/invoice2sheet-local" target="_blank" rel="noopener noreferrer" class="fb-link">GitHub</a>. You can inspect every transaction and export a <strong>3-row .QBO test file free</strong> to verify QuickBooks accepts it before paying <strong>$9 one-time</strong> (no $29/mo SaaS lock-in). <em>Limit:</em> repairs structural OFX/QBO syntax, headers, entities, and BID tags; it cannot bypass Intuit sunset restrictions on unsupported Desktop years that block all Web Connect imports.</p>
+          </div>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <footer class="footer container">
+    <span>Invoice2Sheet v2.5 · 100% Client-Side PDF.js, CSV &amp; .QBO OL-222 Utility</span>
+    <div class="footer-links">
+      <a href="./?mode=statements">Open Bank Statement Converter</a>
+      <a href="./pdf-bank-statement-to-qbo.html">PDF / CSV to .QBO Guide</a>
+      <a href="https://github.com/Juanwar89/invoice2sheet-local" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a href="https://ko-fi.com/s/c49de87fb8" target="_blank" rel="noopener noreferrer">Pro Lifetime ($9)</a>
+    </div>
+  </footer>
+
+  <script data-goatcounter="https://juanwar89.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>

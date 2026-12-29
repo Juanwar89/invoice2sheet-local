@@ -904,13 +904,154 @@
     return "\uFEFF" + lines.join("\r\n");
   }
 
-  function escapeOfx(val) {
+  function decodeOfxEntities(val) {
     return String(val === null || val === undefined ? "" : val)
+      .replace(/&amp;/gi, "&")
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&quot;/gi, '"')
+      .replace(/&apos;/gi, "'");
+  }
+
+  function escapeOfx(val) {
+    return decodeOfxEntities(val)
+      .replace(/[\x00-\x1F\x7F]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/\r?\n/g, " ")
+      .replace(/>/g, "&gt;");
+  }
+
+  function sanitizeOfxText(val, maxLen) {
+    let raw = decodeOfxEntities(val)
+      .replace(/[\x00-\x1F\x7F]+/g, " ")
+      .replace(/\s+/g, " ")
       .trim();
+    if (!maxLen || maxLen <= 0) return escapeOfx(raw);
+    let escaped = escapeOfx(raw);
+    while (escaped.length > maxLen && raw.length > 0) {
+      raw = raw.slice(0, -1).trimEnd();
+      escaped = escapeOfx(raw);
+    }
+    return escaped;
+  }
+
+  function looksLikeOfxQbo(rawText) {
+    const src = String(rawText || "");
+    return /<\s*OFX\s*>/i.test(src) || (/OFXHEADER\s*:/i.test(src) && /<\s*STMTTRN\s*>/i.test(src));
+  }
+
+  function extractOfxTag(block, tagName) {
+    const escapedTag = String(tagName || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp("<" + escapedTag + ">\\s*([^<\\r\\n]+)", "i");
+    const m = re.exec(String(block || ""));
+    return m ? decodeOfxEntities(m[1]).trim() : "";
+  }
+
+  function parseOfxDateToIso(rawDate) {
+    const digits = String(rawDate || "").replace(/[^0-9]/g, "");
+    if (digits.length >= 8) {
+      return digits.slice(0, 4) + "-" + digits.slice(4, 6) + "-" + digits.slice(6, 8);
+    }
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function auditQboIssues(rawText) {
+    const src = String(rawText || "");
+    const issues = [];
+    if (!/OFXHEADER\s*:\s*100/i.test(src) || !/DATA\s*:\s*OFXSGML/i.test(src)) {
+      issues.push("missing_sgml_header");
+    }
+    const intuBid = extractOfxTag(src, "INTU.BID");
+    if (!intuBid || !/^\d{1,6}$/.test(intuBid) || /^0+$/.test(intuBid)) {
+      issues.push("invalid_intu_bid");
+    }
+    if (/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/i.test(src)) {
+      issues.push("unescaped_ampersand");
+    }
+    if (/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(src)) {
+      issues.push("control_characters");
+    }
+    const nameMatches = src.match(/<NAME>\s*([^<\r\n]+)/gi) || [];
+    if (nameMatches.some((line) => line.replace(/^<NAME>\s*/i, "").trim().length > 32)) {
+      issues.push("name_over_32_chars");
+    }
+    const fitIds = (src.match(/<FITID>\s*([^<\r\n]+)/gi) || []).map((s) =>
+      s.replace(/^<FITID>\s*/i, "").trim()
+    );
+    const seen = new Set();
+    let dupFit = false;
+    fitIds.forEach((fid) => {
+      if (!fid || seen.has(fid)) dupFit = true;
+      seen.add(fid);
+    });
+    if (dupFit || (/<STMTTRN>/i.test(src) && fitIds.length === 0)) {
+      issues.push("duplicate_or_missing_fitid");
+    }
+    return {
+      issues,
+      issueCount: issues.length
+    };
+  }
+
+  function parseOfxQboStatement(rawText, sourceName) {
+    const src = String(rawText || "");
+    const ol222Audit = auditQboIssues(src);
+    const isCreditCard = /<CREDITCARDMSGSRSV1>/i.test(src) || /<CCSTMTRS>/i.test(src);
+    const currency = (extractOfxTag(src, "CURDEF") || "USD").toUpperCase().slice(0, 3) || "USD";
+    const intuBidRaw = extractOfxTag(src, "INTU.BID").replace(/[^0-9]/g, "");
+    const acctId = extractOfxTag(src, "ACCTID");
+    const balRaw = extractOfxTag(src, "BALAMT").replace(/,/g, "");
+    const closingVal = balRaw !== "" && Number.isFinite(Number(balRaw)) ? round2(Number(balRaw)) : null;
+
+    const blocks = [];
+    const blockRe = /<STMTTRN>([\s\S]*?)(?:<\/STMTTRN>|(?=<STMTTRN>|<\/BANKTRANLIST>|<LEDGERBAL>|<\/OFX>|$))/gi;
+    let match;
+    while ((match = blockRe.exec(src)) !== null) {
+      blocks.push(match[1]);
+    }
+
+    const rows = blocks
+      .map((blk) => {
+        const dtPosted = extractOfxTag(blk, "DTPOSTED");
+        const amtRaw = extractOfxTag(blk, "TRNAMT").replace(/,/g, "");
+        const amt = Number.parseFloat(amtRaw);
+        if (!Number.isFinite(amt)) return null;
+        const rawName = extractOfxTag(blk, "NAME");
+        const rawMemo = extractOfxTag(blk, "MEMO");
+        const fitId = extractOfxTag(blk, "FITID");
+        const refNum = extractOfxTag(blk, "CHECKNUM") || extractOfxTag(blk, "REFNUM") || fitId;
+        const desc = [rawName, rawMemo && rawMemo !== rawName ? rawMemo : ""].filter(Boolean).join(" — ") || "Transaction";
+        const isCredit = amt >= 0;
+        const absAmt = round2(Math.abs(amt));
+        return {
+          id: "tx_" + Math.random().toString(36).slice(2, 9),
+          source: sourceName || "OFX/QBO",
+          date: parseOfxDateToIso(dtPosted),
+          description: desc,
+          payee: cleanPayeeName(rawName || desc),
+          category: categorizeTransaction(desc, isCredit),
+          reference: refNum,
+          currency: currency,
+          debit: isCredit ? 0 : absAmt,
+          credit: isCredit ? absAmt : 0,
+          balance: 0,
+          hasBalance: false
+        };
+      })
+      .filter(Boolean);
+
+    return {
+      currency,
+      openingBalance: null,
+      closingBalance: closingVal,
+      accountType: isCreditCard ? "creditcard" : "checking",
+      intuBid: intuBidRaw,
+      acctId,
+      ol222Audit,
+      rows
+    };
   }
 
   function toOfxDate(isoDate) {
@@ -946,13 +1087,16 @@
     const dtEnd = toOfxDate(sortedDates[sortedDates.length - 1] || "");
     const nowTag = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
 
+    const intuBidDigits = String(info.intuBid || "3000").replace(/[^0-9]/g, "") || "3000";
+    const acctId = sanitizeOfxText(info.acctId || (isCreditCard ? "I2S-CARD" : "I2S-LOCAL"), 22) || "I2S-LOCAL";
+
     const trns = list
       .map((r, idx) => {
         const net = round2((Number(r.credit) || 0) - (Number(r.debit) || 0));
         const trnType = net >= 0 ? "CREDIT" : "DEBIT";
         const dtPosted = toOfxDate(r.date);
-        const payee = escapeOfx((r.payee || cleanPayeeName(r.description)).slice(0, 32));
-        const memo = escapeOfx(((r.category ? "[" + r.category + "] " : "") + (r.description || "")).slice(0, 255));
+        const payee = sanitizeOfxText(r.payee || cleanPayeeName(r.description), 32);
+        const memo = sanitizeOfxText((r.category ? "[" + r.category + "] " : "") + (r.description || ""), 255);
         const fitId = dtPosted.slice(0, 8) + "-" + String(idx + 1) + "-" + fnv1aHex(r.date + "|" + r.description + "|" + net);
         return [
           "<STMTTRN>",
@@ -979,7 +1123,7 @@
           "<CCSTMTRS>",
           "<CURDEF>" + curr,
           "<CCACCTFROM>",
-          "<ACCTID>I2S-CARD",
+          "<ACCTID>" + acctId,
           "</CCACCTFROM>"
         ]
       : [
@@ -994,7 +1138,7 @@
           "<CURDEF>" + curr,
           "<BANKACCTFROM>",
           "<BANKID>000000000",
-          "<ACCTID>I2S-LOCAL",
+          "<ACCTID>" + acctId,
           "<ACCTTYPE>CHECKING",
           "</BANKACCTFROM>"
         ];
@@ -1031,7 +1175,7 @@
       "</STATUS>",
       "<DTSERVER>" + nowTag,
       "<LANGUAGE>ENG",
-      "<INTU.BID>3000",
+      "<INTU.BID>" + intuBidDigits,
       "</SONRS>",
       "</SIGNONMSGSRSV1>"
     ]
@@ -1113,7 +1257,10 @@
     splitMultiInvoiceText,
     looksLikeBankStatement,
     looksLikeCsvStatement,
+    looksLikeOfxQbo,
     looksLikeCreditCardStatement,
+    auditQboIssues,
+    parseOfxQboStatement,
     parseCsvRows,
     parseBankStatementCsv,
     flipStatementSigns,

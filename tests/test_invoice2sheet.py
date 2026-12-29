@@ -480,7 +480,7 @@ window.addEventListener("DOMContentLoaded", async () => {{
 
 class Invoice2SheetTestCase(unittest.TestCase):
     def test_security_and_i18n_parity(self) -> None:
-        for page_name in ("index.html", "pdf-bank-statement-to-qbo.html", "dian-cfdi-excel.html"):
+        for page_name in ("index.html", "pdf-bank-statement-to-qbo.html", "fix-qbo-ol-222.html", "dian-cfdi-excel.html"):
             page_path = ROOT / page_name
             self.assertTrue(page_path.is_file(), f"Missing {page_name}")
             html = page_path.read_text(encoding="utf-8")
@@ -489,6 +489,7 @@ class Invoice2SheetTestCase(unittest.TestCase):
             self.assertIsNone(re.search(r"\sstyle\s*=", html, re.I))
         sitemap = (ROOT / "sitemap.xml").read_text(encoding="utf-8")
         self.assertIn("pdf-bank-statement-to-qbo.html", sitemap)
+        self.assertIn("fix-qbo-ol-222.html", sitemap)
 
         for js_name in ("pdf_local.js", "extractor.js", "license_gate.js", "app.js"):
             src = (ROOT / "assets" / js_name).read_text(encoding="utf-8")
@@ -820,6 +821,94 @@ window.addEventListener("DOMContentLoaded", async () => {
         rep = self.run_browser_e2e(runner)
         self.assertTrue(rep["ok"], f"Invoice2Sheet CSV/CC E2E errors:\n{json.dumps(rep, indent=2)}")
         self.assertEqual(len(rep["assertions"]), 5)
+
+    def test_qbo_ol222_repair_and_intu_bid(self) -> None:
+        runner = r"""
+window.addEventListener("DOMContentLoaded", async () => {
+  const report = { assertions: [], errors: [] };
+  const check = (name, ok, detail) => {
+    report.assertions.push({ name, ok: Boolean(ok), detail: detail || "" });
+    if (!ok) report.errors.push(name + (detail ? " -> " + detail : ""));
+  };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const blobs = [];
+  const createUrl = URL.createObjectURL;
+  URL.createObjectURL = (blob) => {
+    blobs.push(blob);
+    return createUrl.call(URL, blob);
+  };
+  HTMLAnchorElement.prototype.click = function () {};
+
+  try {
+    // Broken QFX/OFX with multiple OL-222 triggers: missing OFXHEADER:100, invalid INTU.BID, unescaped &, >32 char NAME, duplicate FITID
+    const brokenOfx = [
+      "<OFX>",
+      "<SIGNONMSGSRSV1><SONRS><STATUS><CODE>0<SEVERITY>INFO</STATUS><DTSERVER>20261229<LANGUAGE>ENG<INTU.BID>0</SONRS></SIGNONMSGSRSV1>",
+      "<BANKMSGSRSV1><STMTTRNRS><TRNUID>1<STMTRS><CURDEF>USD<BANKACCTFROM><ACCTID>9988<ACCTTYPE>CHECKING</BANKACCTFROM>",
+      "<BANKTRANLIST><DTSTART>20261201<DTEND>20261210",
+      "<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261202<TRNAMT>-49.95<FITID>DUP1<NAME>AT&T & SONS SUPERMARKET ONLINE PURCHASE<MEMO>AT&T & WIRELESS BILL</STMTTRN>",
+      "<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20261205<TRNAMT>500.00<FITID>DUP1<NAME>STRIPE PAYOUT<MEMO>SETTLEMENT</STMTTRN>",
+      "</BANKTRANLIST><LEDGERBAL><BALAMT>450.05<DTASOF>20261210</LEDGERBAL></STMTRS></STMTTRNRS></BANKMSGSRSV1>",
+      "</OFX>"
+    ].join("\n");
+
+    document.getElementById("pasteInput").value = brokenOfx;
+    document.getElementById("parsePasteBtn").click();
+    await wait(40);
+
+    const rows = window.Invoice2SheetApp.getStatementRows();
+    const summaryText = document.getElementById("summaryBar").textContent || "";
+    check(
+      "OFX_auto_switched_and_detected_OL222_issues",
+      document.getElementById("modeStatementsBtn").classList.contains("is-active") &&
+        document.getElementById("exportPresetSelect").value === "quickbooks_qbo" &&
+        rows.length === 2 &&
+        rows[0].debit === 49.95 &&
+        rows[1].credit === 500 &&
+        summaryText.includes("OL-222"),
+      JSON.stringify({ rows, summaryText })
+    );
+
+    // Set custom INTU.BID (2430 Chase) and export repaired .QBO (2 rows allowed in free 3-row test)
+    const bidInput = document.getElementById("intuBidInput");
+    bidInput.value = "2430";
+    bidInput.dispatchEvent(new Event("change"));
+    document.getElementById("downloadCsvBtn").click();
+    await wait(40);
+
+    const repairedQbo = await blobs[0]?.text();
+    const nameMatch = /<NAME>([^\r\n<]+)/.exec(repairedQbo || "");
+    const fitIds = Array.from((repairedQbo || "").matchAll(/<FITID>([^\r\n<]+)/g)).map((m) => m[1]);
+    const unescapedAmp = /&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/.test(repairedQbo || "");
+    check(
+      "Repaired_QBO_passes_OL222_rules_and_uses_selected_INTU_BID",
+      Boolean(repairedQbo) &&
+        repairedQbo.includes("OFXHEADER:100") &&
+        repairedQbo.includes("DATA:OFXSGML") &&
+        repairedQbo.includes("<INTU.BID>2430") &&
+        repairedQbo.includes("&amp;") &&
+        !unescapedAmp &&
+        Boolean(nameMatch && nameMatch[1].length <= 32 && !nameMatch[1].endsWith("&am")) &&
+        fitIds.length === 2 &&
+        new Set(fitIds).size === 2,
+      repairedQbo
+    );
+  } catch (err) {
+    report.errors.push("Exception: " + (err && err.stack ? err.stack : String(err)));
+  } finally {
+    URL.createObjectURL = createUrl;
+  }
+
+  report.ok = report.errors.length === 0;
+  const pre = document.createElement("pre");
+  pre.id = "i2sReport";
+  pre.textContent = JSON.stringify(report);
+  document.body.appendChild(pre);
+});
+"""
+        rep = self.run_browser_e2e(runner)
+        self.assertTrue(rep["ok"], f"Invoice2Sheet OL-222 repair E2E errors:\n{json.dumps(rep, indent=2)}")
+        self.assertEqual(len(rep["assertions"]), 2)
 
     def test_agent_skill_cli_extracts_real_pdf_and_formats(self) -> None:
         skill_md = (ROOT / "SKILL.md").read_text(encoding="utf-8")
